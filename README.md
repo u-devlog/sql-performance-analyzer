@@ -17,12 +17,12 @@ Oracle만 지원. 단일 테이블의 단순 AND 조건에 대한 보수적인 �
 ### 1. SQL 비교
 AS-IS 및 TO-BE SQL 입력과 DBMS 선택
 
-![SQL 비교](screenshots/img_261209_01.webp)
+![SQL 비교](screenshots/img_261209_01.PNG)
 
 ### 2. 메타데이터
 테이블 자동 추출, 메타데이터 조회 스크립트 생성 및 등록
 
-![메타데이터](screenshots/img_261209_02.webp)
+![메타데이터](screenshots/img_261209_02.PNG)
 
 ### 3. 실행계획
 AS-IS 및 TO-BE 실행계획 입력
@@ -32,12 +32,12 @@ AS-IS 및 TO-BE 실행계획 입력
 ### 4. 분석 결과
 Optimizer Cost, 실행 시간, SQL 변경사항 및 개선 방향 분석
 
-![분석 결과](screenshots/img_261209_04.webp)
+![분석 결과](screenshots/img_261209_04.PNG)
 
 ### 5. 분석 이력
 분석 결과 저장 및 이력 조회
 
-![분석 이력](screenshots/img_261209_05.webp)
+![분석 이력](screenshots/img_261209_05.PNG)
 
 ※ 실행 화면은 음식 주문 100만 건을 가정한 테스트 데이터이며,
 실제 운영 환경에서 측정한 성능 수치는 아닙니다.
