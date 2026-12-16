@@ -7,6 +7,7 @@ import tkinter as tk
 from tkinter import ttk
 from openpyxl import Workbook
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 ctk.set_appearance_mode('System')
 BG = ('#F4F6FA', '#11151D')
@@ -314,13 +315,13 @@ def db():
     return c
 
 def refresh():
-    with db() as c:
+    with closing(db()) as c, c:
         put(history, '\n\n'.join((f'#{i} {d}\n{s}' for i, d, s in c.execute('SELECT id,created,report FROM history ORDER BY id DESC'))))
 
 def save():
     if not get(result).strip():
         raise ValueError('분석을 먼저 실행하세요.')
-    with db() as c:
+    with closing(db()) as c, c:
         c.execute('INSERT INTO history(report) VALUES (?)', (get(result),))
     refresh()
 button(actions, text='이력 저장', command=guard(save)).pack(side='left', padx=6)

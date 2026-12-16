@@ -198,7 +198,7 @@ def review_notes(sql, dbms="Oracle"):
         notes.append('중첩 형변환: 원본 타입으로 정렬 가능한지 검토')
     if re.search('\\bCOUNT\\s*\\(', sql, re.I):
         notes.append('COUNT: 집계 전 불필요한 JOIN 및 연산 검토')
-    if list(tree.find_all(exp.Star)):
+    if any(not isinstance(star.parent, exp.Count) for star in tree.find_all(exp.Star)):
         notes.append('별표 조회: 필요한 컬럼만 조회 가능한지 검토 (COUNT(*) 제외)')
     return notes or ['추가 규칙 기반 경고 없음. 실행계획 검증 권장']
 

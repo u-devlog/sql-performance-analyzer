@@ -1,0 +1,83 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from openpyxl import load_workbook
+import main as ui
+
+
+def tearDownModule():
+    ui.app.destroy()
+
+
+class Desktop(unittest.TestCase):
+    def setUp(self):
+        for box in (ui.before, ui.after, ui.pb, ui.pa, ui.raw, ui.result, ui.history):
+            ui.put(box, "")
+        ui.dbms.set("Oracle")
+        ui.tabs.set("SQL 비교")
+        ui.app.update()
+
+    def test_tabs_and_theme(self):
+        for theme in ("Light", "Dark"):
+            ui.ctk.set_appearance_mode(theme)
+            for title, page in ui.tabs.pages.items():
+                ui.tabs.set(title)
+                ui.app.update()
+                self.assertTrue(page.winfo_ismapped())
+
+    def test_oracle_auto(self):
+        ui.put(ui.before, "SELECT id FROM orders")
+        ui.run()
+        ui.app.update()
+        self.assertTrue(ui.tabs.tab("분석 결과").winfo_ismapped())
+        self.assertIn("인덱스 분석", ui.get(ui.result))
+
+    def test_pg_compare(self):
+        ui.dbms.set("PostgreSQL")
+        ui.put(ui.before, "SELECT * FROM orders")
+        ui.put(ui.after, "SELECT id FROM orders")
+        ui.put(ui.pb, "Seq Scan on orders (cost=0.00..80.00 rows=10 width=8)")
+        ui.put(ui.pa, "Index Scan using idx on orders (cost=0.00..40.00 rows=10 width=4)")
+        ui.run()
+        self.assertIn("50.00%", ui.get(ui.result))
+        self.assertIn("+SELECT id", ui.get(ui.result))
+
+    def test_metadata(self):
+        ui.put(ui.before, "SELECT id FROM orders")
+        ui.extract()
+        ui.generate()
+        self.assertIn("ORDERS", ui.get(ui.query))
+        ui.put(ui.raw, "OWNER\tTABLE_NAME\tINDEX_NAME\tCOLUMN_NAME\tCOLUMN_POSITION\tSTATUS\nAPP\tORDERS\tIX_ID\tID\t1\tVALID")
+        ui.register()
+        self.assertIn("IX_ID : ID", ui.get(ui.preview))
+
+    def test_excel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.xlsx"
+            lines = ["분석 결과", "=1+2", "SELECT id FROM orders"]
+            ui.put(ui.result, "\n".join(lines))
+            with patch.object(ui.filedialog, "asksaveasfilename", return_value=str(path)):
+                ui.export()
+            workbook = load_workbook(path)
+            try:
+                cells = [cell for cell in workbook["Analysis"]["A"] if cell.value is not None]
+                self.assertEqual([cell.value for cell in cells], lines)
+                self.assertEqual(cells[1].data_type, "s")
+            finally:
+                workbook.close()
+
+    def test_history(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ui, "__file__", str(Path(tmp) / "main.py")):
+            for report in ("첫 보고서", "둘째 보고서"):
+                ui.put(ui.result, report)
+                ui.save()
+            ui.put(ui.history, "")
+            ui.refresh()
+            text = ui.get(ui.history)
+            self.assertLess(text.index("둘째 보고서"), text.index("첫 보고서"))
+
+    def test_empty_report(self):
+        with self.assertRaises(ValueError):
+            ui.save()
