@@ -9,26 +9,110 @@ from openpyxl import Workbook
 import sqlite3
 from pathlib import Path
 ctk.set_appearance_mode('System')
-app = ctk.CTk()
+BG = ('#F4F6FA', '#11151D')
+PANEL = ('#FFFFFF', '#1B212D')
+INK = ('#18233B', '#EDF2FF')
+MUTED = ('#58667E', '#A6B4CA')
+LINE = ('#DEE4EF', '#303A4D')
+TINT = ('#E8EDFF', '#28365B')
+ACCENT = ('#394FD0', '#A5B7FF')
+FONT = 'Malgun Gothic'
+
+app = ctk.CTk(fg_color=BG)
 app.title('SQL Performance Analyzer')
 app.geometry('1200x800')
-bar = ctk.CTkFrame(app)
-bar.pack(fill='x', padx=16, pady=12)
-ctk.CTkLabel(bar, text='SQL Performance Analyzer', font=('Arial', 24, 'bold')).pack(side='left', padx=12)
-dbms = ctk.StringVar(value='Oracle')
-ctk.CTkOptionMenu(bar, variable=dbms, values=['Oracle', 'PostgreSQL']).pack(side='right', padx=8)
-ctk.CTkOptionMenu(bar, values=['System', 'Light', 'Dark'], command=ctk.set_appearance_mode).pack(side='right', padx=8)
-tabs = ctk.CTkTabview(app)
-tabs.pack(fill='both', expand=True, padx=16, pady=(0, 16))
-for n in ['SQL 비교', '메타데이터', '실행계획', '분석 결과', '분석 이력']:
-    tabs.add(n)
+app.minsize(940, 580)
 
-def textbox(parent, label):
-    f = ctk.CTkFrame(parent)
+
+def row(parent, **options):
+    return ctk.CTkFrame(parent, fg_color='transparent', **options)
+
+
+def button(parent, text, command, primary=False):
+    return ctk.CTkButton(parent, text=text, command=command, width=146 if primary else 108,
+                         height=42 if primary else 36, corner_radius=9,
+                         font=(FONT, 14 if primary else 13, 'bold'),
+                         fg_color='#445AE0' if primary else PANEL,
+                         hover_color='#3549BF' if primary else TINT,
+                         text_color='white' if primary else INK,
+                         border_width=0 if primary else 1, border_color=LINE)
+
+
+bar = ctk.CTkFrame(app, fg_color=PANEL, corner_radius=0)
+bar.pack(fill='x')
+logo = ctk.CTkFrame(bar, width=36, height=36, fg_color='#445AE0', corner_radius=10)
+logo.pack(side='left', padx=(28, 10), pady=16)
+for i, height in enumerate((9, 15, 21)):
+    ctk.CTkFrame(logo, width=4, height=height, corner_radius=2,
+                 fg_color='white').place(x=9 + i * 7, y=28 - height)
+ctk.CTkLabel(bar, text='SQL Performance Analyzer', text_color=INK,
+             font=('Segoe UI', 21, 'bold')).pack(side='left')
+dbms = ctk.StringVar(value='Oracle')
+
+
+def menu(title, values, **options):
+    ctk.CTkOptionMenu(bar, values=values, width=128, height=34, corner_radius=8,
+                      fg_color=BG, button_color=BG, button_hover_color=TINT,
+                      text_color=INK, font=('Segoe UI', 14), **options).pack(side='right', padx=(8, 26))
+    ctk.CTkLabel(bar, text=title, text_color=MUTED, font=(FONT, 12)).pack(side='right')
+
+
+menu('DBMS', ['Oracle', 'PostgreSQL'], variable=dbms)
+menu('테마', ['System', 'Light', 'Dark'], command=ctk.set_appearance_mode)
+
+
+class Navigation:
+    def __init__(self, parent, titles):
+        nav = row(parent)
+        nav.pack(fill='x', padx=28, pady=(13, 0))
+        ctk.CTkFrame(parent, height=1, fg_color=LINE).pack(fill='x', padx=28)
+        content = row(parent)
+        content.pack(fill='both', expand=True, padx=22, pady=(14, 20))
+        self.pages = {}
+        self.buttons = {}
+        for title in titles:
+            item = row(nav)
+            item.pack(side='left', padx=(0, 12))
+            btn = ctk.CTkButton(item, text=title, width=104, height=38,
+                                fg_color='transparent', hover_color=TINT,
+                                font=(FONT, 14, 'bold'), command=lambda t=title: self.set(t))
+            btn.pack()
+            marker = ctk.CTkFrame(item, height=3, width=104)
+            marker.pack(pady=(4, 0))
+            self.buttons[title] = btn, marker
+            self.pages[title] = row(content)
+        self.set(titles[0])
+
+    def tab(self, title):
+        return self.pages[title]
+
+    def set(self, title):
+        for name, page in self.pages.items():
+            btn, marker = self.buttons[name]
+            btn.configure(text_color=ACCENT if name == title else MUTED)
+            marker.configure(fg_color=ACCENT if name == title else BG)
+            page.pack_forget()
+        self.pages[title].pack(fill='both', expand=True)
+
+
+tabs = Navigation(app, ['SQL 비교', '메타데이터', '실행계획', '분석 결과', '분석 이력'])
+
+
+def textbox(parent, label, badge=None):
+    f = ctk.CTkFrame(parent, fg_color=PANEL, border_width=1, border_color=LINE, corner_radius=14)
     f.pack(side='left', fill='both', expand=True, padx=6, pady=6)
-    ctk.CTkLabel(f, text=label).pack(anchor='w', padx=10, pady=6)
-    t = ctk.CTkTextbox(f, font=('Consolas', 14), wrap='none')
-    t.pack(fill='both', expand=True, padx=8, pady=8)
+    header = row(f)
+    header.pack(fill='x', padx=18, pady=14)
+    ctk.CTkLabel(header, text=label, text_color=INK, font=(FONT, 15, 'bold')).pack(side='left')
+    if badge:
+        required = badge == '필수'
+        ctk.CTkLabel(header, text=badge, width=44, height=24, corner_radius=7,
+                     fg_color=TINT if required else BG, text_color=ACCENT if required else MUTED,
+                     font=(FONT, 12, 'bold')).pack(side='right')
+    ctk.CTkFrame(f, height=1, fg_color=LINE).pack(fill='x', padx=1)
+    t = ctk.CTkTextbox(f, font=('Consolas', 16), wrap='none', fg_color=PANEL,
+                       text_color=INK, width=100, height=100, undo=True)
+    t.pack(fill='both', expand=True, padx=12, pady=12)
     return t
 
 def get(t):
@@ -47,19 +131,21 @@ def guard(fn):
             messagebox.showerror('오류', str(e))
     return run
 sql_tab = tabs.tab('SQL 비교')
-sql_actions = ctk.CTkFrame(sql_tab)
-sql_actions.pack(side='bottom', fill='x', pady=8)
-sql_body = ctk.CTkFrame(sql_tab)
+sql_actions = row(sql_tab)
+sql_actions.pack(side='bottom', fill='x', padx=6, pady=(12, 0))
+ctk.CTkLabel(sql_actions, text='TO-BE SQL을 비워 두면 개선안을 자동으로 제안합니다.',
+             text_color=MUTED, font=(FONT, 13)).pack(side='left')
+sql_body = row(sql_tab)
 sql_body.pack(fill='both', expand=True)
-before = textbox(sql_body, 'AS-IS SQL (필수)')
-after = textbox(sql_body, 'TO-BE SQL (선택)')
+before = textbox(sql_body, 'AS-IS SQL', '필수')
+after = textbox(sql_body, 'TO-BE SQL', '선택')
 m = tabs.tab('메타데이터')
-controls = ctk.CTkFrame(m)
+controls = row(m)
 controls.pack(fill='x')
-owner = ctk.CTkEntry(controls, placeholder_text='OWNER')
+owner = ctk.CTkEntry(controls, height=36, border_width=1, border_color=LINE, fg_color=PANEL, placeholder_text='OWNER')
 owner.insert(0, 'BAMS')
 owner.pack(side='left', padx=6)
-names = ctk.CTkEntry(controls, placeholder_text='테이블명 (쉼표 구분)', width=350)
+names = ctk.CTkEntry(controls, height=36, border_width=1, border_color=LINE, fg_color=PANEL, placeholder_text='테이블명 (쉼표 구분)', width=220)
 names.pack(side='left', padx=6)
 
 def extract():
@@ -68,9 +154,9 @@ def extract():
 
 def generate():
     put(query, analyzer.script(owner.get(), [x for x in names.get().split(',') if x.strip()], dbms.get()))
-ctk.CTkButton(controls, text='테이블 추출', command=guard(extract)).pack(side='left', padx=4)
-ctk.CTkButton(controls, text='스크립트 생성', command=guard(generate)).pack(side='left', padx=4)
-body = ctk.CTkFrame(m)
+button(controls, text='테이블 추출', command=guard(extract)).pack(side='left', padx=4)
+button(controls, text='스크립트 생성', command=guard(generate)).pack(side='left', padx=4)
+body = row(m)
 body.pack(fill='both', expand=True)
 query = textbox(body, '조회 SQL')
 raw = textbox(body, '조회 결과 (헤더 포함 TSV)')
@@ -79,18 +165,21 @@ preview = textbox(body, '등록 정보')
 def copy():
     app.clipboard_clear()
     app.clipboard_append(get(query))
-ctk.CTkButton(controls, text='SQL 복사', command=copy).pack(side='left', padx=4)
+button(controls, text='SQL 복사', command=copy).pack(side='left', padx=4)
 
 def register():
     data = analyzer.metadata(get(raw), dbms.get())
     put(preview, '\n\n'.join((f"{o}.{t} | NUM_ROWS: {v['rows']}\n" + '\n'.join((n + ' : ' + ', '.join((c for _, c in sorted(i['columns']))) for n, i in v['indexes'].items())) for (o, t), v in data.items())))
-ctk.CTkButton(controls, text='등록', command=guard(register)).pack(side='left', padx=4)
+button(controls, text='등록', command=guard(register)).pack(side='left', padx=4)
 pb = textbox(tabs.tab('실행계획'), 'AS-IS 실행계획')
 pa = textbox(tabs.tab('실행계획'), 'TO-BE 실행계획')
 r = tabs.tab('분석 결과')
-actions = ctk.CTkFrame(r)
+actions = row(r)
 actions.pack(fill='x')
-views = ctk.CTkTabview(r)
+views = ctk.CTkTabview(r, fg_color=BG, segmented_button_fg_color=LINE,
+                       segmented_button_selected_color=TINT, segmented_button_unselected_color=LINE,
+                       segmented_button_selected_hover_color=TINT, segmented_button_unselected_hover_color=TINT,
+                       text_color=INK)
 views.pack(fill='both', expand=True)
 for name in ['종합 분석', 'SQL 비교', '실행계획', '인덱스 추천', '상세 로그']:
     views.add(name)
@@ -101,12 +190,12 @@ def clear(parent):
         child.destroy()
 
 def label(parent, text, size=15, bold=False):
-    ctk.CTkLabel(parent, text=text, font=('Arial', size, 'bold' if bold else 'normal'), wraplength=900, justify='left').pack(anchor='w', padx=12, pady=6)
+    ctk.CTkLabel(parent, text=text, text_color=INK, font=(FONT, size, 'bold' if bold else 'normal'), wraplength=900, justify='left').pack(anchor='w', padx=12, pady=6)
 
 def render_dashboard(original, proposed, report, notes):
     summary_tab = views.tab('종합 분석')
     clear(summary_tab)
-    summary = ctk.CTkScrollableFrame(summary_tab)
+    summary = ctk.CTkScrollableFrame(summary_tab, fg_color=BG)
     summary.pack(fill='both', expand=True)
     a, b = (analyzer.cost(get(pb)), analyzer.cost(get(pa)))
     cards = ctk.CTkFrame(summary, fg_color='transparent')
@@ -114,7 +203,7 @@ def render_dashboard(original, proposed, report, notes):
     values = [('AS-IS Cost', a), ('TO-BE Cost', b), ('Cost 감소율', f'{(a - b) / a * 100:.2f}%' if a and b is not None else None)]
     for i, (title, value) in enumerate(values):
         cards.grid_columnconfigure(i, weight=1)
-        card = ctk.CTkFrame(cards)
+        card = ctk.CTkFrame(cards, fg_color=PANEL, corner_radius=12)
         card.grid(row=0, column=i, sticky='ew', padx=5)
         label(card, title, 14)
         label(card, f'{value:,.2f}' if isinstance(value, float) else f'{value:,}' if isinstance(value, int) else value or '미입력', 30, True)
@@ -122,7 +211,7 @@ def render_dashboard(original, proposed, report, notes):
     maximum = max(a or 0, b or 0, 1)
     for title, value, color in [('AS-IS', a, '#64748b'), ('TO-BE', b, '#16a34a')]:
         label(summary, f"{title}: {(value if value is not None else '미입력')}")
-        bar = ctk.CTkProgressBar(summary, height=22, progress_color=color)
+        bar = ctk.CTkProgressBar(summary, height=10, progress_color=color)
         bar.pack(fill='x', padx=12, pady=5)
         bar.set((value or 0) / maximum)
     if dbms.get() == 'PostgreSQL':
@@ -176,8 +265,8 @@ def render_dashboard(original, proposed, report, notes):
         card.pack(fill='x', padx=10, pady=5)
         label(card, line)
         if line.startswith('CREATE INDEX'):
-            ctk.CTkButton(card, text='DDL 복사', command=lambda v=line: (app.clipboard_clear(), app.clipboard_append(v))).pack(anchor='e', padx=10, pady=5)
-    ctk.CTkButton(summary, text='개선 SQL 복사', command=lambda: (app.clipboard_clear(), app.clipboard_append(proposed))).pack(anchor='w', padx=12, pady=8)
+            button(card, text='DDL 복사', command=lambda v=line: (app.clipboard_clear(), app.clipboard_append(v))).pack(anchor='e', padx=10, pady=5)
+    button(summary, text='개선 SQL 복사', command=lambda: (app.clipboard_clear(), app.clipboard_append(proposed))).pack(anchor='w', padx=12, pady=8)
     views.set('종합 분석')
 
 def run():
@@ -211,11 +300,11 @@ def export():
         cell = s.cell(s.max_row + 1, 1, line)
         cell.data_type = 's'
     w.save(path)
-ctk.CTkButton(sql_actions, text='분석 시작', command=guard(run)).pack(side='right', padx=12, pady=8)
-ctk.CTkButton(actions, text='분석 실행', command=guard(run)).pack(side='left', padx=6)
-ctk.CTkButton(actions, text='Excel 저장', command=guard(export)).pack(side='left', padx=6)
+button(sql_actions, '분석 시작', guard(run), primary=True).pack(side='right')
+button(actions, text='분석 실행', command=guard(run)).pack(side='left', padx=6)
+button(actions, text='Excel 저장', command=guard(export)).pack(side='left', padx=6)
 h = tabs.tab('분석 이력')
-hc = ctk.CTkFrame(h)
+hc = row(h)
 hc.pack(fill='x')
 history = textbox(h, '저장된 분석 결과')
 
@@ -234,7 +323,7 @@ def save():
     with db() as c:
         c.execute('INSERT INTO history(report) VALUES (?)', (get(result),))
     refresh()
-ctk.CTkButton(actions, text='이력 저장', command=guard(save)).pack(side='left', padx=6)
-ctk.CTkButton(hc, text='새로고침', command=guard(refresh)).pack(side='left', padx=6)
+button(actions, text='이력 저장', command=guard(save)).pack(side='left', padx=6)
+button(hc, text='새로고침', command=guard(refresh)).pack(side='left', padx=6)
 if __name__ == '__main__':
     app.mainloop()
