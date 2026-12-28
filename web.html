@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL Performance Analyzer</title>
+<style>
+  :root { color-scheme:light; --ink:#14273d; --muted:#526478; --border:#dbe5ec; --blue:#2456c9; --green:#087b62; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f2f6fa; color:var(--ink); font:15px/1.55 "Segoe UI","Malgun Gothic",sans-serif; }
+  [hidden] { display:none !important; }
+  header { background:#11263f; color:white; }
+  .shell { width:min(1200px, calc(100% - 48px)); margin:auto; }
+  .header,.heading,.row,.actions { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .header { min-height:78px; }
+  .brand { display:flex; gap:12px; align-items:center; font-weight:700; font-size:18px; }
+  .mark { width:36px; height:36px; border-radius:10px; background:#3867e6; display:flex; align-items:end; justify-content:center; gap:3px; padding:9px; }
+  .mark i { width:4px; border-radius:1px; background:#fff; height:9px; }
+  .mark i:nth-child(2) { height:14px; } .mark i:nth-child(3) { height:18px; }
+  .header label { display:flex; align-items:center; gap:10px; color:#dce6f6; }
+  button,select,input { font:inherit; border:1px solid var(--border); border-radius:8px; padding:9px 14px; background:white; color:var(--ink); }
+  button { cursor:pointer; font-weight:650; }
+  button:hover { background:#eaf1fe; }
+  button:disabled { opacity:.55; cursor:default; }
+  .primary { background:#285bcf; border-color:#285bcf; color:white; }
+  .primary:hover { background:#204ab0; }
+  main { padding:32px 0 42px; }
+  h1,h2,h3,p { margin:0; } h1 { font-size:32px; letter-spacing:-1px; } h2 { font-size:19px; } h3 { font-size:15px; }
+  .muted { color:var(--muted); }
+  .heading { margin-bottom:20px; }
+  .actions { justify-content:flex-end; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }
+  .card { border:1px solid var(--border); border-radius:13px; background:white; padding:20px 22px; }
+  .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+  .metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin-bottom:16px; }
+  .metric { padding:17px 22px; }
+  .metric strong { display:block; font-size:34px; letter-spacing:-1.2px; font-variant-numeric:tabular-nums; }
+  .metric:last-child { background:#eaf7f2; border-color:#cce9de; color:#07614e; }
+  .results-grid { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; margin-bottom:16px; }
+  .track { background:#e8eef4; border-radius:99px; height:9px; margin:7px 0 14px; overflow:hidden; }
+  .fill { height:100%; background:#546988; border-radius:99px; } .fill.after { background:#119574; }
+  .chart h2,.plan h2 { margin-bottom:13px; }
+  .chart .row { font-variant-numeric:tabular-nums; }
+  .plan .row { align-items:flex-start; margin-top:8px; }
+  .plan .row > span { flex:none; font-weight:700; min-width:55px; }
+  .steps { flex:1; font:12px/1.6 Consolas,monospace; color:#3d536d; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .tabs button[aria-pressed="true"] { background:#eaf1fe; color:#1647ad; border-color:#c3d5fb; }
+  label.field { display:grid; gap:7px; font-weight:650; margin-top:12px; }
+  .field-help { color:var(--muted); font-size:13px; font-weight:400; }
+  textarea,pre { font:13px/1.55 Consolas,"Malgun Gothic",monospace; }
+  textarea { width:100%; min-height:132px; resize:vertical; border:1px solid var(--border); border-radius:8px; padding:11px; background:#fbfdff; color:var(--ink); }
+  pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:8px 0 0; }
+  .code { padding:11px 12px; border-radius:8px; background:#f3f6fa; min-height:82px; }
+  details { margin-top:12px; } summary { cursor:pointer; font-weight:650; }
+  #status { min-height:1.5em; margin:12px 0; color:var(--green); }
+  #status.error { color:#9f2626; }
+  footer { color:var(--muted); margin-top:14px; font-size:13px; }
+  @media(max-width:760px) {
+    .shell { width:calc(100% - 28px); }
+    .header,.heading { flex-wrap:wrap; padding:12px 0; }
+    .grid,.results-grid { grid-template-columns:1fr; }
+    .metrics { gap:8px; } .metric { padding:10px; } .metric strong { font-size:24px; }
+  }
+</style>
+</head>
+<body>
+<header><div class="shell header">
+  <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SQL Performance Analyzer</div>
+  <div class="actions">
+    <label for="dbms">DBMS <select id="dbms" form="analysis"><option>Oracle</option><option>PostgreSQL</option></select></label>
+    <button type="button" id="openDesktop">앱 실행하기</button>
+  </div>
+</div></header>
+<main class="shell">
+  <div class="heading">
+    <div><h1 id="title">SQL 분석</h1><p class="muted" id="subtitle">SQL과 실행계획을 입력해 변경 전후를 비교하세요.</p></div>
+    <div class="actions">
+      <button type="button" id="example">Oracle 예시 불러오기</button>
+      <button type="submit" form="analysis" class="primary" id="submit">분석 시작</button>
+    </div>
+  </div>
+  <nav class="tabs" aria-label="분석 화면">
+    <button type="button" id="inputTab" aria-controls="analysis" aria-pressed="true">분석 입력</button>
+    <button type="button" id="resultTab" aria-controls="results" aria-pressed="false" disabled>분석 결과</button>
+    <button type="button" id="historyTab" aria-controls="history" aria-pressed="false">분석 이력</button>
+  </nav>
+  <p id="status" role="status" hidden></p>
+  <form id="analysis">
+    <div class="grid">
+      <section class="card"><h2>AS-IS</h2>
+        <label class="field">SQL (필수)
+          <span class="field-help" id="beforeHelp">현재 사용 중인 원본 SQL을 붙여넣으세요.</span>
+          <textarea id="before" required aria-describedby="beforeHelp" spellcheck="false"></textarea>
+        </label>
+        <label class="field">실행계획 (선택)
+          <span class="field-help" id="beforePlanHelp">DB 도구에서 조회한 원본 SQL의 실행계획을 붙여넣으세요.</span>
+          <textarea id="beforePlan" aria-describedby="beforePlanHelp" spellcheck="false"></textarea>
+        </label>
+      </section>
+      <section class="card"><h2>TO-BE</h2>
+        <label class="field">SQL (선택)
+          <span class="field-help" id="afterHelp">개선한 SQL을 넣으세요. 비워 두면 앱이 개선 후보를 제안합니다.</span>
+          <textarea id="after" aria-describedby="afterHelp" spellcheck="false"></textarea>
+        </label>
+        <label class="field">실행계획 (선택)
+          <span class="field-help" id="afterPlanHelp">개선 SQL의 실행계획을 넣으세요. 감소율을 보려면 양쪽 실행계획이 필요합니다.</span>
+          <textarea id="afterPlan" aria-describedby="afterPlanHelp" spellcheck="false"></textarea>
+        </label>
+      </section>
+    </div>
+    <details class="card"><summary>메타데이터</summary>
+      <div class="grid">
+        <label class="field">OWNER / 스키마 <input id="owner" value="BAMS" spellcheck="false"></label>
+        <label class="field">테이블명 <input id="tableNames" placeholder="쉼표로 구분" spellcheck="false"></label>
+      </div>
+      <div class="controls">
+        <button type="button" id="extractTables">테이블 추출</button>
+        <button type="button" id="generateScript">스크립트 생성</button>
+        <button type="button" id="copyScript" disabled>SQL 복사</button>
+      </div>
+      <label class="field">조회 SQL <textarea id="metadataScript" readonly spellcheck="false"></textarea></label>
+      <label class="field">조회 결과 <textarea id="metadata" placeholder="열 이름을 포함한 탭 구분 조회 결과" spellcheck="false"></textarea></label>
+      <div class="controls"><button type="button" id="previewMetadata">등록</button></div>
+      <pre id="metadataPreview" class="code" hidden></pre>
+    </details>
+  </form>
+  <section id="results" aria-label="분석 결과" hidden>
+    <div class="controls">
+      <button type="button" id="saveHistory">이력 저장</button>
+      <button type="button" id="exportExcel">Excel 저장</button>
+    </div>
+    <div class="metrics">
+      <div class="card metric"><span>AS-IS Cost</span><strong id="beforeCost"></strong></div>
+      <div class="card metric"><span>TO-BE Cost</span><strong id="afterCost"></strong></div>
+      <div class="card metric"><span id="changeLabel">Cost 감소율</span><strong id="reduction"></strong></div>
+    </div>
+    <div class="results-grid">
+      <section class="card chart">
+        <h2>Optimizer Cost 비교</h2>
+        <div class="row"><span>AS-IS</span><b id="beforeValue"></b></div>
+        <div class="track" aria-hidden="true"><div class="fill" id="beforeBar"></div></div>
+        <div class="row"><span>TO-BE</span><b id="afterValue"></b></div>
+        <div class="track" aria-hidden="true"><div class="fill after" id="afterBar"></div></div>
+      </section>
+      <section class="card plan">
+        <h2>실행계획</h2>
+        <div class="row"><span>AS-IS</span><pre class="steps" id="beforeNodes"></pre></div>
+        <div class="row"><span>TO-BE</span><pre class="steps" id="afterNodes"></pre></div>
+      </section>
+    </div>
+    <section class="card"><h2>SQL 비교</h2>
+      <div class="grid">
+        <div><h3>AS-IS SQL</h3><pre id="originalSql" class="code"></pre></div>
+        <div><h3>TO-BE SQL</h3><pre id="proposedSql" class="code"></pre></div>
+      </div>
+    </section>
+    <details class="card"><summary>상세 분석 및 인덱스 추천</summary><pre id="report"></pre></details>
+    <footer>Optimizer Cost는 실행계획의 추정 비용입니다.</footer>
+  </section>
+  <section id="history" aria-label="분석 이력" hidden>
+    <div class="controls"><button type="button" id="refreshHistory">새로고침</button></div>
+    <div id="historyEntries"></div>
+  </section>
+</main>
+<script>
+  const el = id => document.getElementById(id);
+  const fields = ["dbms", "before", "after", "metadata", "beforePlan", "afterPlan"];
+  const example = {
+    dbms: "Oracle",
+    before: "SELECT order_id, order_date\nFROM orders\nWHERE TO_CHAR(order_date, 'YYYYMMDD') = '20261201';",
+    after: "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= DATE '2026-12-01'\n  AND order_date <  DATE '2026-12-02';",
+    metadata: "",
+    beforePlan: [
+      "Plan hash value: 123456789",
+      "| Id | Operation | Name | Rows | Cost (%CPU) |",
+      "| 0 | SELECT STATEMENT | | 100 | 1,200 (1) |",
+      "|* 1 | TABLE ACCESS FULL | ORDERS | 100 | 1,200 (1) |"
+    ].join("\n"),
+    afterPlan: [
+      "Plan hash value: 987654321",
+      "| Id | Operation | Name | Rows | Cost (%CPU) |",
+      "| 0 | SELECT STATEMENT | | 100 | 30 (0) |",
+      "| 1 | TABLE ACCESS BY INDEX ROWID | ORDERS | 100 | 30 (0) |",
+      "|* 2 | INDEX RANGE SCAN | IX_ORDERS_DATE | 100 | 3 (0) |"
+    ].join("\n")
+  };
+  const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
+  const format = value => value == null ? "미입력" : number.format(value);
+  let exampleLoaded = false;
+  let resultSubtitle = "";
+  let running = false;
+  let latestReport = "";
+
+  function showStatus(message, error = false) {
+    el("status").textContent = message;
+    el("status").hidden = !message;
+    el("status").classList.toggle("error", error);
+  }
+
+  function showView(view) {
+    const input = view === "input";
+    const result = view === "result";
+    el("analysis").hidden = !input;
+    el("results").hidden = !result;
+    el("history").hidden = view !== "history";
+    for (const name of ["input", "result", "history"]) {
+      el(name + "Tab").setAttribute("aria-pressed", String(view === name));
+    }
+    el("submit").hidden = view === "history";
+    el("example").hidden = view === "history";
+    el("title").textContent = result ? "분석 결과" : input ? "SQL 분석" : "분석 이력";
+    el("subtitle").textContent = result ? resultSubtitle : input
+      ? "SQL과 실행계획을 입력해 변경 전후를 비교하세요." : "저장한 분석 보고서를 확인하세요.";
+    showStatus("");
+  }
+
+  function loadExample() {
+    for (const field of fields) el(field).value = example[field];
+    exampleLoaded = true;
+    el("metadataPreview").hidden = true;
+    showView("input");
+  }
+
+  function render(data) {
+    const maximum = Math.max(data.beforeCost || 0, data.afterCost || 0, 1);
+    for (const side of ["before", "after"]) {
+      const cost = data[side + "Cost"];
+      const nodes = data[side + "Nodes"].filter(([, , operation]) => operation !== "SELECT STATEMENT");
+      el(side + "Cost").textContent = format(cost);
+      el(side + "Value").textContent = format(cost);
+      el(side + "Bar").style.width = Math.max(0, (cost || 0) / maximum * 100) + "%";
+      el(side + "Nodes").textContent = nodes.map(([, , operation, object]) =>
+        object ? operation + " · " + object : operation).join("\n") || "표시할 실행계획 없음";
+    }
+    el("changeLabel").textContent = data.reduction < 0 ? "Cost 증가율" : "Cost 감소율";
+    el("reduction").textContent = data.reduction == null ? "비교 불가" : Math.abs(data.reduction).toFixed(2) + "%";
+    el("originalSql").textContent = data.before;
+    el("proposedSql").textContent = data.after;
+    el("report").textContent = data.report;
+    latestReport = data.report;
+  }
+
+  async function request(path, input) {
+    const options = input === undefined ? {} : {
+      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(input)
+    };
+    const response = await fetch(path, options);
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "요청을 처리하지 못했습니다.");
+    }
+    return response;
+  }
+
+  function action(id, handler) {
+    el(id).addEventListener("click", async () => {
+      const button = el(id);
+      button.disabled = true;
+      showStatus("");
+      try {
+        await handler();
+      } catch (error) {
+        showStatus(error.message, true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  async function refreshHistory() {
+    const {entries} = await (await request("/history")).json();
+    const container = el("historyEntries");
+    container.replaceChildren();
+    if (!entries.length) container.textContent = "저장된 분석 이력이 없습니다.";
+    for (const entry of entries) {
+      const card = document.createElement("details");
+      card.className = "card";
+      const heading = document.createElement("summary");
+      heading.textContent = "#" + entry.id + " · " + (entry.created || "");
+      const report = document.createElement("pre");
+      report.textContent = entry.report;
+      card.append(heading, report);
+      container.append(card);
+    }
+  }
+
+  async function analyze(event) {
+    event.preventDefault();
+    if (running) return;
+    const input = Object.fromEntries(fields.map(field => [field, el(field).value]));
+    const isExample = exampleLoaded && fields.every(field => input[field] === example[field]);
+    running = true;
+    el("submit").disabled = true;
+    showStatus("");
+    try {
+      const data = await (await request("/analyze", input)).json();
+      render(data);
+      resultSubtitle = isExample ? "Oracle 예시 · 가상 실행계획" : input.dbms + " · 실행계획 비교";
+      el("resultTab").disabled = false;
+      showView("result");
+    } catch (error) {
+      showView("input");
+      showStatus(error.message, true);
+    } finally {
+      running = false;
+      el("submit").disabled = false;
+    }
+  }
+
+  el("example").addEventListener("click", loadExample);
+  el("inputTab").addEventListener("click", () => showView("input"));
+  el("resultTab").addEventListener("click", () => showView("result"));
+  action("historyTab", async () => {
+    showView("history");
+    await refreshHistory();
+  });
+  action("refreshHistory", refreshHistory);
+  action("openDesktop", async () => {
+    const {message} = await (await request("/desktop", {})).json();
+    showStatus(message);
+  });
+  action("extractTables", async () => {
+    const input = Object.fromEntries(["dbms", "before", "after"].map(field => [field, el(field).value]));
+    const {names} = await (await request("/tables", input)).json();
+    el("tableNames").value = names.join(", ");
+    showStatus(names.length ? "테이블을 추출했습니다." : "추출한 테이블이 없습니다.");
+  });
+  action("generateScript", async () => {
+    const {sql} = await (await request("/metadata/script", {
+      dbms: el("dbms").value, owner: el("owner").value, names: el("tableNames").value
+    })).json();
+    el("metadataScript").value = sql;
+    el("copyScript").disabled = false;
+    showStatus("조회 SQL을 생성했습니다.");
+  });
+  action("copyScript", async () => {
+    await navigator.clipboard.writeText(el("metadataScript").value);
+    showStatus("조회 SQL을 복사했습니다.");
+  });
+  action("previewMetadata", async () => {
+    const {preview} = await (await request("/metadata/preview", {
+      dbms: el("dbms").value, metadata: el("metadata").value
+    })).json();
+    el("metadataPreview").textContent = preview || "등록된 메타데이터가 없습니다.";
+    el("metadataPreview").hidden = false;
+  });
+  el("metadata").addEventListener("input", () => { el("metadataPreview").hidden = true; });
+  action("saveHistory", async () => {
+    await request("/history", {report: latestReport});
+    showStatus("분석 이력을 저장했습니다.");
+  });
+  action("exportExcel", async () => {
+    const response = await request("/export", {report: latestReport});
+    const url = URL.createObjectURL(await response.blob());
+    const link = Object.assign(document.createElement("a"), {href: url, download: "sql-analysis.xlsx"});
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showStatus("Excel 파일을 생성했습니다.");
+  });
+  el("analysis").addEventListener("submit", analyze);
+  if (new URLSearchParams(location.search).get("example") === "oracle") {
+    loadExample();
+    el("analysis").requestSubmit();
+  }
+</script>
+</body>
+</html>
