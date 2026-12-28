@@ -9,6 +9,10 @@ from openpyxl import Workbook
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+import webbrowser
+from urllib.error import URLError
+from urllib.request import urlopen
+from local_launch import WEB_URL, launch
 ctk.set_appearance_mode('System')
 BG = ('#F4F6FA', '#11151D')
 PANEL = ('#FFFFFF', '#1B212D')
@@ -60,6 +64,40 @@ def menu(title, values, **options):
 
 menu('DBMS', ['Oracle', 'PostgreSQL'], variable=dbms)
 menu('테마', ['System', 'Light', 'Dark'], command=ctk.set_appearance_mode)
+
+
+def open_web():
+    web_button.configure(state='disabled')
+
+    def check(attempt=0):
+        try:
+            with urlopen(WEB_URL + 'health', timeout=0.2) as response:
+                ready = response.read() == b'sql-performance-analyzer'
+        except (URLError, TimeoutError):
+            ready = False
+        if ready:
+            web_button.configure(state='normal')
+            if not webbrowser.open(WEB_URL):
+                messagebox.showinfo('웹 실행', WEB_URL)
+            return
+        if attempt == 0:
+            try:
+                launch('web.py')
+            except OSError as error:
+                web_button.configure(state='normal')
+                messagebox.showerror('웹 실행', str(error))
+                return
+        if attempt < 24:
+            app.after(200, check, attempt + 1)
+        else:
+            web_button.configure(state='normal')
+            messagebox.showerror('웹 실행', '로컬 웹 서버를 시작하지 못했습니다.')
+
+    check()
+
+
+web_button = button(bar, '웹 실행하기', open_web)
+web_button.pack(side='right', padx=(12, 18))
 
 
 class Navigation:
