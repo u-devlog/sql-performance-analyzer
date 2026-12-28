@@ -1,5 +1,7 @@
 # SQL Performance Analyzer
 
+[![GitHub Actions 테스트 상태](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)
+
 Oracle과 PostgreSQL의 SQL 및 실행계획을 비교하는 Windows 데스크톱 앱입니다. 원본 SQL만 입력해도 개선 후보를 확인할 수 있습니다.
 
 ## 실행 방법
@@ -43,6 +45,28 @@ py main.py
 - Optimizer Cost는 실제 실행 시간이 아닙니다. 개선안을 적용하기 전에 결과가 동일한지 확인하고 실제 실행 통계를 비교하세요.
 - Oracle 인덱스 후보는 단일 테이블의 단순 AND 조건을 중심으로 제안합니다. 복잡한 JOIN, CTE, 함수 기반 인덱스, 바인드 선택도는 별도로 검토하세요. PostgreSQL은 인덱스 DDL을 자동 생성하지 않습니다.
 - 생성된 DDL은 검토용이며 앱이 실행하지 않습니다. 이력은 로컬 `history.db`에 저장됩니다. 민감한 SQL이 포함된 보고서의 저장과 공유에 주의하세요.
+
+## 자동 테스트 결과
+
+[GitHub Actions 실행 #5](https://github.com/u-devlog/sql-performance-analyzer/actions/runs/52209464547)에서 Windows와 Python 3.13으로 테스트 27건을 실행해 모두 통과했습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
+
+| 테스트 영역 | 확인한 내용 | 통과 / 전체 |
+| --- | --- | ---: |
+| 입력 및 메타데이터 | 빈 SQL, 구문 오류, CTE·JOIN 테이블 추출, TSV 검증, 조회 스크립트 생성 | 6 / 6 |
+| 인덱스 추천 | 신규 후보, 기존 인덱스 중복 방지, OR 조건과 PostgreSQL의 자동 DDL 보류 | 4 / 4 |
+| SQL 변환 및 경고 | 윤일, 연말, 잘못된 날짜, `COUNT(*)`와 `SELECT *` 경고 구분 | 5 / 5 |
+| 실행계획 | Oracle 표 형식, PostgreSQL 텍스트·JSON, Cost 감소율과 0 처리 | 5 / 5 |
+| 데스크톱 화면 | 탭과 테마 전환, Oracle 자동 분석, PostgreSQL 비교, 메타데이터 등록 | 4 / 4 |
+| 파일 및 이력 | Excel 내용 검증, SQLite 이력 저장·조회, 빈 보고서 저장 방지 | 3 / 3 |
+| **합계** | | **27 / 27** |
+
+샘플 SQL과 실행계획을 사용했습니다. 실제 DB에서의 성능 개선과 쿼리 결과 동일성, 웹 화면은 검증 범위에 포함되지 않습니다.
+
+로컬에서 같은 테스트를 실행하려면 프로젝트 폴더에서 다음 명령을 실행하세요.
+
+```powershell
+py -m unittest discover -s tests -v
+```
 
 ## 실행 화면
 
