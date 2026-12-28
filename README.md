@@ -20,6 +20,10 @@ py main.py
 
 [Oracle 예시 결과 바로 열기](http://127.0.0.1:8765/?example=oracle)
 
+가상 Oracle 실행계획의 Cost가 1,200에서 30으로 줄어드는 예시입니다.
+
+![웹 버전 Oracle 분석 결과](screenshots/web-results.png)
+
 같은 PC에서 데스크톱의 **웹 실행하기**는 로컬 웹 서버를 시작하고 기본 브라우저를 엽니다. 웹의 **앱 실행하기**는 로컬 웹 서버를 실행 중인 Windows 사용자 세션에서 데스크톱 앱을 시작합니다.
 
 ## SQL 비교
