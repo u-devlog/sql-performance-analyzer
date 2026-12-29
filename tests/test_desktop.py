@@ -31,12 +31,11 @@ class Desktop(unittest.TestCase):
                     report = ui.analyzer.analyze(case["before"], case["after"], case["metadata"],
                                                  case["beforePlan"], case["afterPlan"], engine)
                     self.assertIn("Optimizer Cost:", report)
-                    if engine == "PostgreSQL":
-                        title, times, change = ui.analyzer.timing_summary(case["beforePlan"], case["afterPlan"])
-                        self.assertIn("가상", title)
-                        self.assertGreater(times[0][1], times[1][1])
-                        self.assertGreater(times[1][1], 0)
-                        self.assertIn("감소율", change)
+                    title, times, change = ui.analyzer.timing_summary(case["beforePlan"], case["afterPlan"])
+                    self.assertIn("가상", title)
+                    self.assertGreater(times[0][1], times[1][1])
+                    self.assertGreater(times[1][1], 0)
+                    self.assertIn("감소율", change)
                     self.assertTrue(ui.analyzer.metadata(case["metadata"], engine))
 
     def test_random_examples(self):
@@ -59,10 +58,23 @@ class Desktop(unittest.TestCase):
                 self.assertFalse(ui.get(ui.result))
                 ui.run()
                 self.assertIn(case["tip"], ui.get(ui.result))
-                self.assertEqual("실행 시간 비교 · 가상 예시" in ui.get(ui.result), engine == "PostgreSQL")
+                self.assertIn("실행 시간 비교 · 가상 예시", ui.get(ui.result))
+                for key in ("beforePlan", "afterPlan"):
+                    self.assertIn(ui.format_ms(ui.analyzer.execution_time(case[key])), ui.get(ui.result))
                 ui.app.update()
         ui.put(ui.before, "SELECT 1")
         self.assertIsNone(ui.current_example())
+
+    def test_oracle_partial_timing(self):
+        ui.put(ui.before, "SELECT id FROM orders")
+        ui.put(ui.pb, "Cost: 810")
+        ui.put(ui.pa, "Cost: 32")
+        ui.run()
+        self.assertNotIn("실행 시간 비교", ui.get(ui.result))
+        ui.put(ui.pb, "Cost: 810\nExecution Time: 84.620 ms")
+        ui.run()
+        self.assertIn("84.620 ms", ui.get(ui.result))
+        self.assertIn("비교 불가", ui.get(ui.result))
 
     def test_tabs_and_theme(self):
         for theme in ("Light", "Dark"):
