@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from threading import Lock
 
-from openpyxl import Workbook
+from excel_report import build_report
 from sqlglot.errors import SqlglotError
 
 import analyzer
@@ -159,13 +159,11 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
         report, = text_fields(data, "report")
         if not report.strip():
             raise ValueError("분석을 먼저 실행하세요.")
-        workbook = Workbook()
-        sheet = workbook.active
-        sheet.title = "Analysis"
-        sheet.column_dimensions["A"].width = 110
-        for row, line in enumerate(report.splitlines(), start=2):
-            cell = sheet.cell(row, 1, line)
-            cell.data_type = "s"
+        keys = ("dbms", "before", "after", "beforePlan", "afterPlan", "title", "tip")
+        details = {key: data.get(key, "") for key in keys}
+        if not all(isinstance(value, str) for value in details.values()):
+            raise ValueError("보고서 입력 형식을 확인하세요.")
+        workbook = build_report(report, **details)
         with BytesIO() as buffer:
             workbook.save(buffer)
             self.respond(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
