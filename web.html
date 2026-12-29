@@ -75,7 +75,7 @@
 <header><div class="shell header">
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SQL Performance Analyzer</div>
   <div class="actions">
-    <label for="dbms">DBMS <select id="dbms" form="analysis"><option>Oracle</option><option>PostgreSQL</option></select></label>
+    <label for="dbms">DBMS <select id="dbms" form="analysis"><option>Oracle</option><option>PostgreSQL</option><option>MongoDB</option></select></label>
     <button type="button" id="openDesktop">앱 실행하기</button>
   </div>
 </div></header>
@@ -103,7 +103,13 @@
         <small id="guideMongo"></small>
       </div>
     </details>
-    <div class="grid">
+    <div id="mongoInputs" class="grid" hidden>
+      <section class="card"><h2>AS-IS</h2><label class="field">원본 explain JSON (필수)
+        <textarea id="mongoBefore" rows="16" style="min-height:320px" spellcheck="false" placeholder='{"queryPlanner": {"winningPlan": {"stage": "COLLSCAN"}}}'></textarea></label></section>
+      <section class="card"><h2>TO-BE</h2><label class="field">비교할 explain JSON (선택)
+        <textarea id="mongoAfter" rows="16" style="min-height:320px" spellcheck="false" placeholder="원본 하나만으로도 분석할 수 있습니다."></textarea></label></section>
+    </div>
+    <div class="grid" id="sqlInputs">
       <section class="card"><h2>AS-IS</h2>
         <label class="field">SQL (필수)
           <span class="field-help" id="beforeHelp">현재 사용 중인 원본 SQL을 붙여넣으세요.</span>
@@ -125,7 +131,7 @@
         </label>
       </section>
     </div>
-    <details class="card"><summary>메타데이터</summary>
+    <details id="metaInputs" class="card"><summary>메타데이터</summary>
       <div class="grid">
         <label class="field">OWNER / 스키마 <input id="owner" value="BAMS" spellcheck="false"></label>
         <label class="field">테이블명 <input id="tableNames" placeholder="쉼표로 구분" spellcheck="false"></label>
@@ -173,7 +179,7 @@
         <div class="row"><span>TO-BE</span><pre class="steps" id="afterNodes"></pre></div>
       </section>
     </div>
-    <section class="card"><h2>SQL 비교</h2>
+    <section class="card" id="comparison"><h2>SQL 비교</h2>
       <div class="grid">
         <div><h3>AS-IS SQL</h3><pre id="originalSql" class="code"></pre></div>
         <div><h3>TO-BE SQL</h3><pre id="proposedSql" class="code"></pre></div>
@@ -199,9 +205,15 @@
     "query": "EXPLAIN SELECT * FROM orders;",
     "note": "SELECT를 내 SQL로 바꾸고 결과를 붙여넣으세요. 실행 시간도 보려면 EXPLAIN ANALYZE를 사용하세요. 실제로 쿼리가 실행됩니다."
   },
-  "reference": "MongoDB · 참고용   |   Compass에서 필터 입력 → Explain   ·   이 앱에서는 MongoDB 분석을 지원하지 않습니다."
+  "MongoDB": {
+    "tools": "Compass · mongosh",
+    "query": "db.orders.find({status: \"PAID\"}).explain(\"executionStats\")",
+    "note": "Compass에서 필터 입력 → Explain → JSON을 복사하세요. mongosh의 executionStats는 조회를 실행합니다. 계획만 보려면 queryPlanner를 사용하세요."
+  },
+  "reference": "MongoDB는 DBMS에서 선택한 뒤 explain JSON을 입력하세요."
 }
 </script>
+<script type="application/json" id="mongoExample">{"dbms": "MongoDB", "title": "결제 완료 주문", "tip": "상태 인덱스 적용 전후의 검사 문서 수를 비교합니다.", "before": "", "after": "", "metadata": "", "table": "orders", "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"COLLSCAN\"\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 12500,\n    \"totalKeysExamined\": 0,\n    \"nReturned\": 82,\n    \"executionTimeMillis\": 28\n  }\n}", "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"status_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 82,\n    \"totalKeysExamined\": 82,\n    \"nReturned\": 82,\n    \"executionTimeMillis\": 2\n  }\n}"}</script>
 <script type="application/json" id="exampleData">
 {
   "Oracle": [
@@ -439,12 +451,15 @@
     el("guideTools").textContent = engine + "  ·  " + guide.tools;
     el("guideQuery").textContent = guide.query;
     el("guideNote").textContent = guide.note;
+    el("guideMongo").hidden = engine === "MongoDB";
     el("guideMongo").textContent = guideData.reference;
   }
   el("planGuide").addEventListener("toggle", renderGuide);
   el("dbms").addEventListener("change", renderGuide);
   const fields = ["dbms", "before", "after", "metadata", "beforePlan", "afterPlan"];
   const examplesByDbms = JSON.parse(el("exampleData").textContent);
+  examplesByDbms.MongoDB = [JSON.parse(el("mongoExample").textContent)];
+  const mongoMode = () => el("dbms").value === "MongoDB";
   const lastExamples = new Map();
   let example = null;
   const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
@@ -471,9 +486,9 @@
     }
     el("submit").hidden = view === "history";
     el("example").hidden = view === "history";
-    el("title").textContent = result ? "분석 결과" : input ? "SQL 분석" : "분석 이력";
+    el("title").textContent = result ? "분석 결과" : input ? (mongoMode() ? "MongoDB 실행계획 분석" : "SQL 분석") : "분석 이력";
     el("subtitle").textContent = result ? resultSubtitle : input
-      ? "SQL과 실행계획을 입력해 변경 전후를 비교하세요." : "저장한 분석 보고서를 확인하세요.";
+      ? (mongoMode() ? "Compass 또는 mongosh에서 복사한 explain JSON을 입력하세요." : "SQL과 실행계획을 입력해 변경 전후를 비교하세요.") : "저장한 분석 보고서를 확인하세요.";
     showStatus("");
   }
 
@@ -481,7 +496,15 @@
     if (running) return;
     const dbms = el("dbms").value;
     const choices = examplesByDbms[dbms].filter(item => item !== lastExamples.get(dbms));
-    example = choices[Math.floor(Math.random() * choices.length)];
+    example = choices[Math.floor(Math.random() * choices.length)] || examplesByDbms[dbms][0];
+    if (mongoMode()) {
+      el("mongoBefore").value = example.beforePlan;
+      el("mongoAfter").value = example.afterPlan;
+      el("resultTab").disabled = true;
+      showView("input");
+      showStatus(example.title + " · 가상 실행계획 — " + example.tip);
+      return;
+    }
     lastExamples.set(dbms, example);
     for (const field of fields) el(field).value = example[field];
     el("owner").value = dbms === "Oracle" ? "DEMO" : "public";
@@ -506,13 +529,14 @@
     }
   }
 
-  function renderTiming(input) {
-    const before = executionTime(input.beforePlan);
-    const after = executionTime(input.afterPlan);
-    el("timing").hidden = input.dbms === "Oracle" && before == null && after == null;
+  function renderTiming(input, data, demo) {
+    const mongo = input.dbms === "MongoDB";
+    const before = mongo ? data.beforeTime : executionTime(input.beforePlan);
+    const after = mongo ? data.afterTime : executionTime(input.afterPlan);
+    el("timing").hidden = input.dbms !== "PostgreSQL" && before == null && after == null;
     if (el("timing").hidden) return "";
     const max = Math.max(before || 0, after || 0) || 1;
-    const simulated = [input.beforePlan, input.afterPlan].some(plan => plan.includes("ms (가상)"));
+    const simulated = demo || [input.beforePlan, input.afterPlan].some(plan => plan.includes("ms (가상)"));
     const title = simulated ? "실행 시간 비교 · 가상 예시" : "실행 시간 비교";
     el("timeTitle").textContent = title;
     const ms = value => value == null ? "미입력" : value.toFixed(3) + " ms";
@@ -528,22 +552,33 @@
     return title + "\nAS-IS " + ms(before) + " → TO-BE " + ms(after) + " · " + label + " " + change + "\n\n";
   }
 
-  function render(data, input) {
-    const maximum = Math.max(data.beforeCost || 0, data.afterCost || 0, 1);
+  function render(data, input, demo) {
+    const mongo = input.dbms === "MongoDB";
+    const metric = mongo ? "검사 문서 수" : "Cost";
+    const key = mongo ? "Docs" : "Cost";
+    const maximum = Math.max(data["before"+key] || 0, data["after"+key] || 0, 1);
+    el("beforeCost").previousElementSibling.textContent = "AS-IS " + metric;
+    el("afterCost").previousElementSibling.textContent = "TO-BE " + metric;
+    document.querySelector(".results-grid h2").textContent = mongo ? "검사 문서 수 비교" : "Optimizer Cost 비교";
+    el("comparison").querySelector("h2").textContent = mongo ? "실행 통계" : "SQL 비교";
+    el("comparison").querySelectorAll("h3").forEach((h,i) => h.textContent = (i ? "TO-BE" : "AS-IS") + (mongo ? "" : " SQL"));
+    el("results").querySelector("footer").textContent = mongo ? "검사 문서 수는 실행 통계 기준입니다." : "Optimizer Cost는 실행계획의 추정 비용입니다.";
     for (const side of ["before", "after"]) {
-      const cost = data[side + "Cost"];
+      const cost = data[side + key];
       const nodes = data[side + "Nodes"].filter(([, , operation]) => operation !== "SELECT STATEMENT");
-      el(side + "Cost").textContent = format(cost);
-      el(side + "Value").textContent = format(cost);
+      const display = mongo && cost == null ? (nodes.length ? "통계 없음" : "미입력") : format(cost);
+      el(side + "Cost").textContent = display;
+      el(side + "Value").textContent = display;
       el(side + "Bar").style.width = Math.max(0, (cost || 0) / maximum * 100) + "%";
       el(side + "Nodes").textContent = nodes.map(([, , operation, object]) =>
         object ? operation + " · " + object : operation).join("\n") || "표시할 실행계획 없음";
     }
-    el("changeLabel").textContent = data.reduction < 0 ? "Cost 증가율" : "Cost 감소율";
+    el("changeLabel").textContent = metric + (data.reduction == null ? " 변화율" : data.reduction < 0 ? " 증가율" : " 감소율");
     el("reduction").textContent = data.reduction == null ? "비교 불가" : Math.abs(data.reduction).toFixed(2) + "%";
     el("originalSql").textContent = data.before;
     el("proposedSql").textContent = data.after;
-    latestReport = renderTiming(input) + data.report;
+    latestReport = (mongo && demo ? examplesByDbms.MongoDB[0].title + " · 가상 실행계획\n" : "") + renderTiming(input, data, demo) + data.report;
+    el("report").parentElement.open = mongo;
     el("report").textContent = latestReport;
   }
 
@@ -595,20 +630,23 @@
     event.preventDefault();
     if (running) return;
     const input = Object.fromEntries(fields.map(field => [field, el(field).value]));
-    const isExample = example && fields.every(field => input[field] === example[field]);
+    if (mongoMode()) Object.assign(input, {before:"", after:"", metadata:"", beforePlan:el("mongoBefore").value, afterPlan:el("mongoAfter").value});
+    const sample = mongoMode() ? examplesByDbms.MongoDB[0] : example;
+    const isExample = sample && fields.every(field => input[field] === sample[field]);
     running = true;
     el("example").disabled = true;
+    el("dbms").disabled = true;
     el("submit").disabled = true;
     showStatus("");
     try {
       const data = await (await request("/analyze", input)).json();
-      render(data, input);
+      render(data, input, isExample);
       exportSnapshot = {
         report: latestReport, dbms: input.dbms, before: data.before, after: data.after,
         beforePlan: input.beforePlan, afterPlan: input.afterPlan,
-        title: isExample ? example.title : "", tip: isExample ? example.tip : ""
+        title: isExample ? sample.title : "", tip: isExample ? sample.tip : ""
       };
-      resultSubtitle = isExample ? example.title + " · " + example.dbms + " 가상 실행계획 · " + example.tip : input.dbms + " · 실행계획 비교";
+      resultSubtitle = isExample ? sample.title + " · " + sample.dbms + " 가상 실행계획 · " + sample.tip : input.dbms + " · 실행계획 비교";
       el("resultTab").disabled = false;
       showView("result");
     } catch (error) {
@@ -617,6 +655,7 @@
     } finally {
       running = false;
       el("example").disabled = false;
+      el("dbms").disabled = false;
       el("submit").disabled = false;
     }
   }
@@ -676,7 +715,13 @@
   });
   el("analysis").addEventListener("submit", analyze);
   function updateExampleButton() {
-    el("example").textContent = el("dbms").value + " 랜덤 예시";
+    const mongo = mongoMode();
+    el("sqlInputs").hidden = el("metaInputs").hidden = mongo;
+    el("before").required = !mongo;
+    el("mongoBefore").required = mongo;
+    el("mongoInputs").hidden = !mongo;
+    el("example").textContent = mongo ? "MongoDB 예시" : el("dbms").value + " 랜덤 예시";
+    showView("input");
   }
   el("dbms").addEventListener("change", () => {
     updateExampleButton();

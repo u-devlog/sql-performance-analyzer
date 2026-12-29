@@ -16,6 +16,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 import analyzer
+import mongo_plan
 
 EXPORT_LOCK = Lock()
 _last_export_ms = 0
@@ -28,7 +29,7 @@ def export_filename(dbms, title):
         stamp = _last_export_ms = max(time_ns() // 1_000_000, _last_export_ms + 1)
     seconds, millis = divmod(stamp, 1000)
     date = datetime.fromtimestamp(seconds).strftime("%Y%m%d_%H%M%S")
-    engine = dbms if dbms in ("Oracle", "PostgreSQL") else "SQL"
+    engine = dbms if dbms in ("Oracle", "PostgreSQL", "MongoDB") else "SQL"
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", title)[:60].strip(" ._") or "직접입력"
     return f"{engine}_{name}_{date}_{millis:03d}.xlsx"
 
@@ -131,33 +132,40 @@ def build_report(report, dbms="", before="", after="", beforePlan="", afterPlan=
     setup(summary, NAVY, "A6")
     summary.page_setup.fitToHeight = 1
     summary.sheet_view.zoomScale = 85
-    banner(summary, 1, "SQL 성능 분석 보고서", size=19, height=44)
+    mongo = dbms == "MongoDB"
+    banner(summary, 1, "MongoDB 실행계획 보고서" if mongo else "SQL 성능 분석 보고서", size=19, height=44)
     simulated = title or "가상 실행계획" in report or "ms (가상)" in beforePlan + afterPlan
     banner(summary, 2, "   /   ".join(filter(None, (dbms, title, "학습용 가상 데이터" if simulated else "입력 실행계획 기준"))), BLUE)
     banner(summary, 4, "01    성능 지표", PALE, NAVY)
     for i, name in enumerate(("지표", "AS-IS", "TO-BE", "차이", "변화율", "판정"), 1):
         write(summary, 5, i, name, NAVY, WHITE, bold=True, align="center")
     summary.row_dimensions[5].height = 26
-    for row, name, parser, fmt, col in (
-        (6, "Optimizer Cost", analyzer.cost, "#,##0.00", 0),
-        (7, "실행 시간 (ms)", analyzer.execution_time, "#,##0.000", 3),
-    ):
-        values = [parser(plan) for plan in (beforePlan, afterPlan)]
-        metric(summary, row, name, *(v if v is not None and isfinite(v) else None for v in values), fmt, col)
-    banner(summary, 8, "차이 = TO-BE − AS-IS     /     음수는 감소, 양수는 증가를 뜻합니다. Cost는 추정 비용입니다.", WHITE, INK, 10)
+    if mongo:
+        plans = [mongo_plan.parse(plan) for plan in (beforePlan, afterPlan)]
+        metric(summary, 6, "검사 문서 수", *(p.docs for p in plans), "#,##0", 0)
+        metric(summary, 7, "실행 시간 (ms)", *(p.ms for p in plans), "#,##0.000", 3)
+    else:
+        for row, name, parser, fmt, col in (
+            (6, "Optimizer Cost", analyzer.cost, "#,##0.00", 0),
+            (7, "실행 시간 (ms)", analyzer.execution_time, "#,##0.000", 3),
+        ):
+            values = [parser(plan) for plan in (beforePlan, afterPlan)]
+            metric(summary, row, name, *(v if v is not None and isfinite(v) else None for v in values), fmt, col)
+    banner(summary, 8, "차이 = TO-BE − AS-IS     /     음수는 감소, 양수는 증가를 뜻합니다." + ("" if mongo else " Cost는 추정 비용입니다."), WHITE, INK, 10)
     banner(summary, 24, "02    튜닝 포인트", PALE, NAVY)
-    banner(summary, 25, tip or "SQL 비교 시트에서 변경된 조건과 실행계획을 확인하세요.", WHITE, INK, 11, 38)
-    banner(summary, 26, "SQL 비교   /   원본과 개선안, 실행계획     •     Analysis   /   상세 분석 로그", NAVY, WHITE, 10)
+    sheet_name = "실행 통계" if mongo else "SQL 비교"
+    banner(summary, 25, tip or f"{sheet_name} 시트에서 변경 전후 실행계획을 확인하세요.", WHITE, INK, 11, 38)
+    banner(summary, 26, f"{sheet_name}   /   원본과 개선안, 실행계획     •     Analysis   /   상세 분석 로그", NAVY, WHITE, 10)
 
-    compare = book.create_sheet("SQL 비교")
+    compare = book.create_sheet(sheet_name)
     setup(compare, BLUE, "A3")
-    banner(compare, 1, "SQL 및 실행계획 비교", size=16, height=38)
+    banner(compare, 1, "실행 통계 및 실행계획 비교" if mongo else "SQL 및 실행계획 비교", size=16, height=38)
     for col, name, color in ((1, "AS-IS", BLUE), (4, "TO-BE", TEAL)):
         compare.merge_cells(start_row=2, end_row=2, start_column=col, end_column=col + 2)
         write(compare, 2, col, name, color, WHITE, bold=True)
     compare.row_dimensions[2].height = 26
     row = 3
-    for heading, left, right in (("01    SQL", before, after), ("02    실행계획", beforePlan, afterPlan)):
+    for heading, left, right in (("01    실행 통계" if mongo else "01    SQL", before, after), ("02    실행계획", beforePlan, afterPlan)):
         banner(compare, row, heading, PALE, NAVY)
         row += 1
         for pair in zip_longest(lines(left or "미입력"), lines(right or "미입력"), fillvalue=""):

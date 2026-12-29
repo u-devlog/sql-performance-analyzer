@@ -13,6 +13,7 @@ from excel_report import build_report, export_filename
 from sqlglot.errors import SqlglotError
 
 import analyzer
+import mongo_plan
 from local_launch import WEB_PORT, open_desktop_window
 
 
@@ -104,8 +105,9 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("입력 형식을 확인하세요.")
-            if self.path not in ("/history", "/export", "/desktop") and data.get("dbms") not in ("Oracle", "PostgreSQL"):
-                raise ValueError("Oracle 또는 PostgreSQL을 선택하세요.")
+            engines = ("Oracle", "PostgreSQL", "MongoDB") if self.path == "/analyze" else ("Oracle", "PostgreSQL")
+            if self.path not in ("/history", "/export", "/desktop") and data.get("dbms") not in engines:
+                raise ValueError("이 작업에 지원되는 DBMS를 선택하세요.")
             handler(data)
         except (ValueError, SqlglotError) as error:
             self.send_json(400, {"error": str(error)})
@@ -170,6 +172,17 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
                          buffer.getvalue(), filename=export_filename(details["dbms"], details["title"]))
 
     def analyze(self, data):
+        if data.get("dbms") == "MongoDB":
+            before, after = text_fields({"afterPlan": "", **data}, "beforePlan", "afterPlan")
+            a, b, notes, report = mongo_plan.compare(before, after)
+            reduction = (a.docs - b.docs) / a.docs * 100 if a.docs and b.docs is not None else None
+            self.send_json(200, {
+                "before": a.summary(), "after": b.summary(), "notes": notes, "report": report,
+                "beforeDocs": a.docs, "afterDocs": b.docs, "reduction": reduction,
+                "beforeTime": a.ms, "afterTime": b.ms,
+                "beforeNodes": a.nodes, "afterNodes": b.nodes,
+            })
+            return
         before, after, metadata, before_plan, after_plan = text_fields(
             data, "before", "after", "metadata", "beforePlan", "afterPlan")
         dbms = data["dbms"]

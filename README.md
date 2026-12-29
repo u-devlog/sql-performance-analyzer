@@ -2,7 +2,7 @@
 
 [![GitHub Actions 테스트 상태](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)
 
-Oracle과 PostgreSQL의 SQL 및 실행계획을 비교하는 Windows 데스크톱 앱입니다. 원본 SQL만 입력해도 개선 후보를 확인할 수 있습니다.
+웹과 Windows 데스크톱에서 Oracle·PostgreSQL의 SQL과 실행계획, MongoDB의 explain JSON을 분석합니다. Oracle과 PostgreSQL은 원본 SQL만 입력해도 개선 후보를 확인할 수 있습니다.
 
 ## 실행 방법
 
@@ -71,9 +71,23 @@ PowerShell에서 `py web.py`를 실행하고 [로컬 웹 화면](http://127.0.0.
 |---|---|---|
 | Oracle | Toad for Oracle, SQL Developer | `EXPLAIN PLAN FOR SELECT * FROM orders;` 실행 후 같은 세션에서 [`SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY());`](https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_XPLAN.html) 실행 |
 | PostgreSQL | pgAdmin, DBeaver | [`EXPLAIN SELECT * FROM orders;`](https://www.postgresql.org/docs/current/sql-explain.html) 실행 |
-| MongoDB (참고용) | MongoDB Compass, mongosh | [Compass](https://www.mongodb.com/docs/compass/query-plan/)에서 컬렉션 선택 → 필터 입력 → **Explain** 또는 [mongosh](https://www.mongodb.com/docs/manual/reference/method/cursor.explain/)에서 `db.orders.find({status: "PAID"}).explain("queryPlanner")` 실행 |
+| MongoDB | MongoDB Compass, mongosh | [Compass](https://www.mongodb.com/docs/compass/query-plan/)에서 컬렉션 선택 → 필터 입력 → **Explain** 또는 [mongosh](https://www.mongodb.com/docs/manual/reference/method/cursor.explain/)에서 `db.orders.find({status: "PAID"}).explain("queryPlanner")` 실행 |
 
-`orders`와 조회 조건은 실제 환경에 맞게 바꾸세요. PostgreSQL의 `EXPLAIN ANALYZE`와 MongoDB의 `explain("executionStats")`는 실제로 조회를 실행해 통계를 수집합니다. 현재 앱은 Oracle과 PostgreSQL 실행계획만 분석합니다.
+`orders`와 조회 조건은 실제 환경에 맞게 바꾸세요. PostgreSQL의 `EXPLAIN ANALYZE`와 MongoDB의 `explain("executionStats")`는 실제로 조회를 실행해 통계를 수집합니다. 앱은 DB에 연결하지 않고 입력한 결과만 분석합니다.
+
+### MongoDB 실행계획 분석
+
+1. 웹이나 데스크톱에서 **MongoDB**를 선택합니다. 데스크톱은 **실행계획** 탭으로 이동합니다.
+2. **AS-IS**에 원본 explain JSON을 붙여넣습니다. 비교할 계획이 있다면 **TO-BE**에도 입력합니다. **MongoDB 예시**를 누르면 두 칸에 가상 주문 조회 계획이 채워집니다. [웹 예시 열기](http://127.0.0.1:8765/?example=mongodb)
+3. **분석 시작**을 눌러 선택된 계획의 단계와 인덱스 이름을 확인합니다. `COLLSCAN`은 컬렉션 전체 스캔, `IXSCAN`은 인덱스 스캔입니다.
+
+mongosh에서는 다음처럼 조회 결과를 JSON으로 출력할 수 있습니다. 실제 조회가 실행되므로 컬렉션과 조건을 먼저 확인하세요.
+
+```javascript
+print(EJSON.stringify(db.orders.find({status: "PAID"}).explain("executionStats"), null, 2))
+```
+
+`queryPlanner.winningPlan` 또는 `executionStats.executionStages`가 있는 JSON 객체를 사용하세요. 통계가 있으면 검사 문서 수, 검사 키 수, 반환 문서 수, 실행 시간을 표시합니다. 비교 기준은 검사 문서 수이며 통계가 없는 값은 0으로 처리하지 않습니다. 반환 문서 수가 달라졌다면 조회 조건과 결과를 먼저 확인하세요. 여러 단계로 구성된 집계 파이프라인 전체와 셸 명령문은 지원하지 않습니다. MongoDB Excel 보고서에는 SQL 비교 대신 실행 통계 시트가 포함됩니다.
 
 ## Excel 보고서
 
@@ -145,7 +159,7 @@ Oracle 10개와 PostgreSQL 10개 예시의 실행 시간과 Cost는 모두 **학
 
 ## 자동 테스트 결과
 
-Windows와 Python 3.13에서 아래 36건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
+Windows와 Python 3.13에서 아래 42건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
 
 | 테스트 영역 | 확인한 내용 | 통과 / 전체 |
 | --- | --- | ---: |
@@ -157,7 +171,8 @@ Windows와 Python 3.13에서 아래 36건을 검증했습니다. [GitHub Actions
 | 데스크톱 랜덤 예시 | 예시 20개 분석 및 메타데이터 확인, DBMS 전환과 직전 예시 중복 방지 | 2 / 2 |
 | Excel 보고서 | 웹 내보내기, 데스크톱 기본 파일명과 연속 저장 시 중복 방지, 비교 차트와 색상, 누락·증가·기준값 0 처리 | 4 / 4 |
 | 파일 및 이력 | Excel 내용 검증, SQLite 이력 저장·조회, 빈 보고서 저장 방지 | 3 / 3 |
-| **합계** | | **36 / 36** |
+| MongoDB | 선택된 계획, 오류 입력, 0과 반환 건수 차이, 웹 단일 분석, 데스크톱 예시, Excel 통계 | 6 / 6 |
+| **합계** | | **42 / 42** |
 
 샘플 SQL과 실행계획을 사용했습니다. 실제 DB에서의 성능 개선과 쿼리 결과 동일성, 웹 화면은 검증 범위에 포함되지 않습니다.
 
