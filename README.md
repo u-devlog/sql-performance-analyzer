@@ -63,7 +63,7 @@ PowerShell에서 `py web.py`를 실행하고 [로컬 웹 화면](http://127.0.0.
 
 ## Excel 보고서
 
-분석을 실행한 뒤 **분석 결과 → Excel 저장**을 누릅니다. 데스크톱에서는 저장 위치를 선택하고, 웹에서는 `sql-analysis.xlsx`를 다운로드합니다. 입력을 수정했다면 다시 분석한 뒤 저장하세요.
+분석을 실행한 뒤 **분석 결과 → Excel 저장**을 누릅니다. 데스크톱에서는 저장 위치를 선택하고, 웹에서는 DBMS, 예시 이름, 저장 날짜와 시각(밀리초 포함)을 조합한 이름으로 다운로드합니다. 예를 들어 `PostgreSQL_대기 작업_20261229_113045_123.xlsx`로 저장됩니다. 직접 입력하거나 예시를 수정해 분석한 경우에는 예시 이름 대신 `직접입력`이 들어갑니다. 입력을 수정했다면 다시 분석한 뒤 저장하세요.
 
 [PostgreSQL 연간 입사자 예시 보고서 열기 (.xlsx)](examples/postgresql-employees.xlsx)
 
@@ -124,7 +124,7 @@ Oracle 10개와 PostgreSQL 10개 예시의 실행 시간과 Cost는 모두 **학
 
 ## 자동 테스트 결과
 
-Windows와 Python 3.13에서 아래 33건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
+Windows와 Python 3.13에서 아래 34건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
 
 | 테스트 영역 | 확인한 내용 | 통과 / 전체 |
 | --- | --- | ---: |
@@ -134,9 +134,9 @@ Windows와 Python 3.13에서 아래 33건을 검증했습니다. [GitHub Actions
 | 실행계획 | Oracle 표 형식, PostgreSQL 텍스트·JSON, Cost 및 실행 시간 변화율, 누락·0 처리 | 6 / 6 |
 | 데스크톱 화면 | 탭과 테마 전환, Oracle 자동 분석, PostgreSQL 비교, 메타데이터 등록, Oracle 실행 시간 누락 처리 | 5 / 5 |
 | 데스크톱 랜덤 예시 | 예시 20개 분석 및 메타데이터 확인, DBMS 전환과 직전 예시 중복 방지 | 2 / 2 |
-| Excel 보고서 | 웹 내보내기, 비교 차트와 색상, 누락·증가·기준값 0 처리 | 2 / 2 |
+| Excel 보고서 | 웹 내보내기, 파일명 중복 방지, 비교 차트와 색상, 누락·증가·기준값 0 처리 | 3 / 3 |
 | 파일 및 이력 | Excel 내용 검증, SQLite 이력 저장·조회, 빈 보고서 저장 방지 | 3 / 3 |
-| **합계** | | **33 / 33** |
+| **합계** | | **34 / 34** |
 
 샘플 SQL과 실행계획을 사용했습니다. 실제 DB에서의 성능 개선과 쿼리 결과 동일성, 웹 화면은 검증 범위에 포함되지 않습니다.
 
