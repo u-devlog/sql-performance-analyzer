@@ -19,6 +19,22 @@ class Desktop(unittest.TestCase):
         ui.tabs.set("SQL 비교")
         ui.app.update()
 
+    def test_plan_guide(self):
+        ui.tabs.set("실행계획")
+        self.assertFalse(ui.guide_panel.winfo_manager())
+        ui.guide_button.invoke()
+        try:
+            ui.app.update()
+            self.assertTrue(ui.guide_panel.winfo_ismapped())
+            self.assertIn("DBMS_XPLAN.DISPLAY", ui.guide_query.cget("text"))
+            ui.dbms.set("PostgreSQL")
+            self.assertIn("pgAdmin", ui.guide_tools.cget("text"))
+            self.assertIn("EXPLAIN SELECT", ui.guide_query.cget("text"))
+            self.assertIn("실제로", ui.guide_note.cget("text"))
+        finally:
+            ui.guide_button.invoke()
+        self.assertFalse(ui.guide_panel.winfo_manager())
+
     def test_example_catalog(self):
         catalog = ui.read_examples()
         self.assertEqual(set(catalog), {"Oracle", "PostgreSQL"})
