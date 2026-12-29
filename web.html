@@ -36,6 +36,7 @@
   .metric { padding:17px 22px; }
   .metric strong { display:block; font-size:34px; letter-spacing:-1.2px; font-variant-numeric:tabular-nums; }
   .metric:last-child { background:#eaf7f2; border-color:#cce9de; color:#07614e; }
+  #timing { margin-bottom:16px; }
   .results-grid { display:grid; grid-template-columns:1.1fr 1fr; gap:16px; margin-bottom:16px; }
   .track { background:#e8eef4; border-radius:99px; height:9px; margin:7px 0 14px; overflow:hidden; }
   .fill { height:100%; background:#546988; border-radius:99px; } .fill.after { background:#119574; }
@@ -135,6 +136,14 @@
       <div class="card metric"><span>TO-BE Cost</span><strong id="afterCost"></strong></div>
       <div class="card metric"><span id="changeLabel">Cost 감소율</span><strong id="reduction"></strong></div>
     </div>
+    <section id="timing" class="card chart" hidden>
+      <h2 id="timeTitle">실행 시간 비교</h2>
+      <div class="row"><span>AS-IS</span><b id="beforeTime"></b></div>
+      <div class="track"><div class="fill" id="beforeTimeBar"></div></div>
+      <div class="row"><span>TO-BE</span><b id="afterTime"></b></div>
+      <div class="track"><div class="fill after" id="afterTimeBar"></div></div>
+      <div class="row"><span id="timeLabel"></span><b id="timeChange"></b></div>
+    </section>
     <div class="results-grid">
       <section class="card chart">
         <h2>Optimizer Cost 비교</h2>
@@ -286,8 +295,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tlogin_events\t1000000\tidx_login_events_01\tbtree\tVALID\tlogged_at\t1",
       "before": "SELECT user_id, logged_at\nFROM login_events\nWHERE logged_at::date = DATE '2026-12-01';",
       "after": "SELECT user_id, logged_at\nFROM login_events\nWHERE logged_at >= TIMESTAMP '2026-12-01' AND logged_at \u003c TIMESTAMP '2026-12-02';",
-      "beforePlan": "Seq Scan on login_events  (cost=0.00..22170.00 rows=100 width=24)\n  Filter: (logged_at::date = DATE '2026-12-01')",
-      "afterPlan": "Index Scan using idx_login_events_01 on login_events  (cost=0.42..136.00 rows=100 width=24)\n  Index Cond: (logged_at >= TIMESTAMP '2026-12-01' AND logged_at \u003c TIMESTAMP '2026-12-02')"
+      "beforePlan": "Seq Scan on login_events  (cost=0.00..22170.00 rows=100 width=24)\n  Filter: (logged_at::date = DATE '2026-12-01')\nExecution Time: 184.632 ms (가상)",
+      "afterPlan": "Index Scan using idx_login_events_01 on login_events  (cost=0.42..136.00 rows=100 width=24)\n  Index Cond: (logged_at >= TIMESTAMP '2026-12-01' AND logged_at \u003c TIMESTAMP '2026-12-02')\nExecution Time: 3.814 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -297,8 +306,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tinvoices\t1000000\tidx_invoices_01\tbtree\tVALID\tissued_at\t1",
       "before": "SELECT invoice_id, total\nFROM invoices\nWHERE date_trunc('quarter', issued_at) = TIMESTAMP '2026-10-01';",
       "after": "SELECT invoice_id, total\nFROM invoices\nWHERE issued_at >= TIMESTAMP '2026-10-01' AND issued_at \u003c TIMESTAMP '2027-01-01';",
-      "beforePlan": "Seq Scan on invoices  (cost=0.00..24800.00 rows=100 width=24)\n  Filter: (date_trunc('quarter', issued_at) = TIMESTAMP '2026-10-01')",
-      "afterPlan": "Index Scan using idx_invoices_01 on invoices  (cost=0.42..3610.00 rows=100 width=24)\n  Index Cond: (issued_at >= TIMESTAMP '2026-10-01' AND issued_at \u003c TIMESTAMP '2027-01-01')"
+      "beforePlan": "Seq Scan on invoices  (cost=0.00..24800.00 rows=100 width=24)\n  Filter: (date_trunc('quarter', issued_at) = TIMESTAMP '2026-10-01')\nExecution Time: 227.415 ms (가상)",
+      "afterPlan": "Index Scan using idx_invoices_01 on invoices  (cost=0.42..3610.00 rows=100 width=24)\n  Index Cond: (issued_at >= TIMESTAMP '2026-10-01' AND issued_at \u003c TIMESTAMP '2027-01-01')\nExecution Time: 58.709 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -308,8 +317,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tdevices\t1000000\tidx_devices_01\tbtree\tVALID\tdevice_id\t1",
       "before": "SELECT device_id, model\nFROM devices\nWHERE device_id::text = '1d91c8cb-4728-4562-a256-c5d620a4923b';",
       "after": "SELECT device_id, model\nFROM devices\nWHERE device_id = '1d91c8cb-4728-4562-a256-c5d620a4923b'::uuid;",
-      "beforePlan": "Seq Scan on devices  (cost=0.00..26300.00 rows=100 width=24)\n  Filter: (device_id::text = '1d91c8cb-4728-4562-a256-c5d620a4923b')",
-      "afterPlan": "Index Scan using idx_devices_01 on devices  (cost=0.42..9.00 rows=100 width=24)\n  Index Cond: (device_id = '1d91c8cb-4728-4562-a256-c5d620a4923b'::uuid)"
+      "beforePlan": "Seq Scan on devices  (cost=0.00..26300.00 rows=100 width=24)\n  Filter: (device_id::text = '1d91c8cb-4728-4562-a256-c5d620a4923b')\nExecution Time: 138.904 ms (가상)",
+      "afterPlan": "Index Scan using idx_devices_01 on devices  (cost=0.42..9.00 rows=100 width=24)\n  Index Cond: (device_id = '1d91c8cb-4728-4562-a256-c5d620a4923b'::uuid)\nExecution Time: 0.086 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -319,8 +328,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\treadings\t1000000\tidx_readings_01\tbtree\tVALID\tregion_id\t1\npublic\treadings\t1000000\tidx_readings_01\tbtree\tVALID\tmeasured_at\t2",
       "before": "SELECT sensor_id, temperature\nFROM readings\nWHERE region_id::text = '17' AND measured_at::date = DATE '2026-05-20';",
       "after": "SELECT sensor_id, temperature\nFROM readings\nWHERE region_id = 17 AND measured_at >= TIMESTAMP '2026-05-20' AND measured_at \u003c TIMESTAMP '2026-05-21';",
-      "beforePlan": "Seq Scan on readings  (cost=0.00..31500.00 rows=100 width=24)\n  Filter: (region_id::text = '17' AND measured_at::date = DATE '2026-05-20')",
-      "afterPlan": "Index Scan using idx_readings_01 on readings  (cost=0.42..64.00 rows=100 width=24)\n  Index Cond: (region_id = 17 AND measured_at >= TIMESTAMP '2026-05-20' AND measured_at \u003c TIMESTAMP '2026-05-21')"
+      "beforePlan": "Seq Scan on readings  (cost=0.00..31500.00 rows=100 width=24)\n  Filter: (region_id::text = '17' AND measured_at::date = DATE '2026-05-20')\nExecution Time: 306.512 ms (가상)",
+      "afterPlan": "Index Scan using idx_readings_01 on readings  (cost=0.42..64.00 rows=100 width=24)\n  Index Cond: (region_id = 17 AND measured_at >= TIMESTAMP '2026-05-20' AND measured_at \u003c TIMESTAMP '2026-05-21')\nExecution Time: 1.764 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -330,8 +339,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tsessions\t1000000\tidx_sessions_01\tbtree\tVALID\texpires_at\t1",
       "before": "SELECT session_id, expires_at\nFROM sessions\nWHERE COALESCE(expires_at, 'infinity'::timestamptz) \u003c TIMESTAMPTZ '2026-01-01 00:00+09';",
       "after": "SELECT session_id, expires_at\nFROM sessions\nWHERE expires_at \u003c TIMESTAMPTZ '2026-01-01 00:00+09';",
-      "beforePlan": "Seq Scan on sessions  (cost=0.00..19810.00 rows=100 width=24)\n  Filter: (COALESCE(expires_at, 'infinity'::timestamptz) \u003c TIMESTAMPTZ '2026-01-01 00:00+09')",
-      "afterPlan": "Index Scan using idx_sessions_01 on sessions  (cost=0.42..145.00 rows=100 width=24)\n  Index Cond: (expires_at \u003c TIMESTAMPTZ '2026-01-01 00:00+09')"
+      "beforePlan": "Seq Scan on sessions  (cost=0.00..19810.00 rows=100 width=24)\n  Filter: (COALESCE(expires_at, 'infinity'::timestamptz) \u003c TIMESTAMPTZ '2026-01-01 00:00+09')\nExecution Time: 163.482 ms (가상)",
+      "afterPlan": "Index Scan using idx_sessions_01 on sessions  (cost=0.42..145.00 rows=100 width=24)\n  Index Cond: (expires_at \u003c TIMESTAMPTZ '2026-01-01 00:00+09')\nExecution Time: 4.275 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -341,8 +350,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tposts\t1000000\tidx_posts_01\tbtree\tVALID\tpost_id\t1",
       "before": "SELECT post_id, title\nFROM posts\nWHERE post_id::text IN ('102', '305', '811');",
       "after": "SELECT post_id, title\nFROM posts\nWHERE post_id = ANY (ARRAY[102, 305, 811]::bigint[]);",
-      "beforePlan": "Seq Scan on posts  (cost=0.00..28440.00 rows=100 width=24)\n  Filter: (post_id::text IN ('102', '305', '811'))",
-      "afterPlan": "Index Scan using idx_posts_01 on posts  (cost=0.42..16.00 rows=100 width=24)\n  Index Cond: (post_id = ANY (ARRAY[102, 305, 811]::bigint[]))"
+      "beforePlan": "Seq Scan on posts  (cost=0.00..28440.00 rows=100 width=24)\n  Filter: (post_id::text IN ('102', '305', '811'))\nExecution Time: 196.321 ms (가상)",
+      "afterPlan": "Index Scan using idx_posts_01 on posts  (cost=0.42..16.00 rows=100 width=24)\n  Index Cond: (post_id = ANY (ARRAY[102, 305, 811]::bigint[]))\nExecution Time: 0.152 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -352,8 +361,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tpromotions\t1000000\tidx_promotions_01\tbtree\tVALID\tdiscount_rate\t1",
       "before": "SELECT promo_id, discount_rate\nFROM promotions\nWHERE discount_rate * 100 >= 75;",
       "after": "SELECT promo_id, discount_rate\nFROM promotions\nWHERE discount_rate >= 0.75;",
-      "beforePlan": "Seq Scan on promotions  (cost=0.00..19300.00 rows=100 width=24)\n  Filter: (discount_rate * 100 >= 75)",
-      "afterPlan": "Index Scan using idx_promotions_01 on promotions  (cost=0.42..416.00 rows=100 width=24)\n  Index Cond: (discount_rate >= 0.75)"
+      "beforePlan": "Seq Scan on promotions  (cost=0.00..19300.00 rows=100 width=24)\n  Filter: (discount_rate * 100 >= 75)\nExecution Time: 148.751 ms (가상)",
+      "afterPlan": "Index Scan using idx_promotions_01 on promotions  (cost=0.42..416.00 rows=100 width=24)\n  Index Cond: (discount_rate >= 0.75)\nExecution Time: 11.602 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -363,8 +372,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\temployees\t1000000\tidx_employees_01\tbtree\tVALID\thired_on\t1",
       "before": "SELECT employee_id, hired_on\nFROM employees\nWHERE EXTRACT(YEAR FROM hired_on) = 2025;",
       "after": "SELECT employee_id, hired_on\nFROM employees\nWHERE hired_on >= DATE '2025-01-01' AND hired_on \u003c DATE '2026-01-01';",
-      "beforePlan": "Seq Scan on employees  (cost=0.00..22500.00 rows=100 width=24)\n  Filter: (EXTRACT(YEAR FROM hired_on) = 2025)",
-      "afterPlan": "Index Scan using idx_employees_01 on employees  (cost=0.42..1320.00 rows=100 width=24)\n  Index Cond: (hired_on >= DATE '2025-01-01' AND hired_on \u003c DATE '2026-01-01')"
+      "beforePlan": "Seq Scan on employees  (cost=0.00..22500.00 rows=100 width=24)\n  Filter: (EXTRACT(YEAR FROM hired_on) = 2025)\nExecution Time: 201.804 ms (가상)",
+      "afterPlan": "Index Scan using idx_employees_01 on employees  (cost=0.42..1320.00 rows=100 width=24)\n  Index Cond: (hired_on >= DATE '2025-01-01' AND hired_on \u003c DATE '2026-01-01')\nExecution Time: 27.349 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -374,8 +383,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tuploads\t1000000\tidx_uploads_01\tbtree\tVALID\tsize_bytes\t1",
       "before": "SELECT file_id, size_bytes\nFROM uploads\nWHERE size_bytes / 1048576 >= 500;",
       "after": "SELECT file_id, size_bytes\nFROM uploads\nWHERE size_bytes >= 524288000;",
-      "beforePlan": "Seq Scan on uploads  (cost=0.00..21100.00 rows=100 width=24)\n  Filter: (size_bytes / 1048576 >= 500)",
-      "afterPlan": "Index Scan using idx_uploads_01 on uploads  (cost=0.42..185.00 rows=100 width=24)\n  Index Cond: (size_bytes >= 524288000)"
+      "beforePlan": "Seq Scan on uploads  (cost=0.00..21100.00 rows=100 width=24)\n  Filter: (size_bytes / 1048576 >= 500)\nExecution Time: 119.352 ms (가상)",
+      "afterPlan": "Index Scan using idx_uploads_01 on uploads  (cost=0.42..185.00 rows=100 width=24)\n  Index Cond: (size_bytes >= 524288000)\nExecution Time: 5.906 ms (가상)"
     },
     {
       "dbms": "PostgreSQL",
@@ -385,8 +394,8 @@
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tjobs\t1000000\tidx_jobs_01\tbtree\tVALID\tstate\t1\npublic\tjobs\t1000000\tidx_jobs_01\tbtree\tVALID\tpriority\t2",
       "before": "SELECT job_id, priority\nFROM jobs\nWHERE CASE WHEN state = 'queued' THEN priority ELSE 0 END >= 9;",
       "after": "SELECT job_id, priority\nFROM jobs\nWHERE state = 'queued' AND priority >= 9;",
-      "beforePlan": "Seq Scan on jobs  (cost=0.00..24320.00 rows=100 width=24)\n  Filter: (CASE WHEN state = 'queued' THEN priority ELSE 0 END >= 9)",
-      "afterPlan": "Index Scan using idx_jobs_01 on jobs  (cost=0.42..86.00 rows=100 width=24)\n  Index Cond: (state = 'queued' AND priority >= 9)"
+      "beforePlan": "Seq Scan on jobs  (cost=0.00..24320.00 rows=100 width=24)\n  Filter: (CASE WHEN state = 'queued' THEN priority ELSE 0 END >= 9)\nExecution Time: 176.035 ms (가상)",
+      "afterPlan": "Index Scan using idx_jobs_01 on jobs  (cost=0.42..86.00 rows=100 width=24)\n  Index Cond: (state = 'queued' AND priority >= 9)\nExecution Time: 2.441 ms (가상)"
     }
   ]
 }
@@ -443,7 +452,41 @@
     showStatus(example.title + " · 가상 실행계획 — " + example.tip);
   }
 
-  function render(data) {
+  function executionTime(plan) {
+    const match = plan.match(/^\s*Execution Time:\s*(\d+(?:\.\d+)?)\s*ms\b/im);
+    if (match) return Number(match[1]);
+    try {
+      const parsed = JSON.parse(plan);
+      const time = (Array.isArray(parsed) ? parsed[0] : parsed)?.["Execution Time"];
+      return Number.isFinite(time) && time >= 0 ? time : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function renderTiming(input) {
+    el("timing").hidden = input.dbms !== "PostgreSQL";
+    if (el("timing").hidden) return "";
+    const before = executionTime(input.beforePlan);
+    const after = executionTime(input.afterPlan);
+    const max = Math.max(before || 0, after || 0) || 1;
+    const simulated = [input.beforePlan, input.afterPlan].some(plan => plan.includes("ms (가상)"));
+    const title = simulated ? "실행 시간 비교 · 가상 예시" : "실행 시간 비교";
+    el("timeTitle").textContent = title;
+    const ms = value => value == null ? "미입력" : value.toFixed(3) + " ms";
+    for (const [side, value] of [["before", before], ["after", after]]) {
+      el(side + "Time").textContent = ms(value);
+      el(side + "TimeBar").style.width = ((value || 0) / max * 100) + "%";
+    }
+    const rate = before > 0 && after != null ? (before - after) / before * 100 : null;
+    const label = rate == null ? "실행 시간 변화율" : rate < 0 ? "실행 시간 증가율" : "실행 시간 감소율";
+    const change = rate == null ? "비교 불가" : Math.abs(rate).toFixed(2) + "%";
+    el("timeLabel").textContent = label;
+    el("timeChange").textContent = change;
+    return title + "\nAS-IS " + ms(before) + " → TO-BE " + ms(after) + " · " + label + " " + change + "\n\n";
+  }
+
+  function render(data, input) {
     const maximum = Math.max(data.beforeCost || 0, data.afterCost || 0, 1);
     for (const side of ["before", "after"]) {
       const cost = data[side + "Cost"];
@@ -458,8 +501,8 @@
     el("reduction").textContent = data.reduction == null ? "비교 불가" : Math.abs(data.reduction).toFixed(2) + "%";
     el("originalSql").textContent = data.before;
     el("proposedSql").textContent = data.after;
-    el("report").textContent = data.report;
-    latestReport = data.report;
+    latestReport = renderTiming(input) + data.report;
+    el("report").textContent = latestReport;
   }
 
   async function request(path, input) {
@@ -517,7 +560,7 @@
     showStatus("");
     try {
       const data = await (await request("/analyze", input)).json();
-      render(data);
+      render(data, input);
       resultSubtitle = isExample ? example.title + " · " + example.dbms + " 가상 실행계획 · " + example.tip : input.dbms + " · 실행계획 비교";
       el("resultTab").disabled = false;
       showView("result");

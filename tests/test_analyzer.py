@@ -93,5 +93,12 @@ class Plans(unittest.TestCase):
     def test_cost_reduction(self):
         self.assertIn("75.00%", a.analyze(SQL, "", "", "Cost: 100", "Cost: 25"))
 
+    def test_timing_summary(self):
+        before = '[{"Plan": {}, "Execution Time": 10.0}]'
+        self.assertEqual(a.timing_summary(before, "Execution Time: 12.5 ms")[2], "실행 시간 증가율 25.00%")
+        self.assertIn("100.00%", a.timing_summary(before, "Execution Time: 0 ms")[2])
+        for first, second in [(before, ""), ("Execution Time: 0 ms", before)]:
+            self.assertIn("비교 불가", a.timing_summary(first, second)[2])
+
     def test_zero_cost(self):
         self.assertIn("비교 불가", a.analyze(SQL, "", "", "Cost: 0", "Cost: 25"))

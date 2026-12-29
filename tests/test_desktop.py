@@ -31,6 +31,12 @@ class Desktop(unittest.TestCase):
                     report = ui.analyzer.analyze(case["before"], case["after"], case["metadata"],
                                                  case["beforePlan"], case["afterPlan"], engine)
                     self.assertIn("Optimizer Cost:", report)
+                    if engine == "PostgreSQL":
+                        title, times, change = ui.analyzer.timing_summary(case["beforePlan"], case["afterPlan"])
+                        self.assertIn("가상", title)
+                        self.assertGreater(times[0][1], times[1][1])
+                        self.assertGreater(times[1][1], 0)
+                        self.assertIn("감소율", change)
                     self.assertTrue(ui.analyzer.metadata(case["metadata"], engine))
 
     def test_random_examples(self):
@@ -53,6 +59,7 @@ class Desktop(unittest.TestCase):
                 self.assertFalse(ui.get(ui.result))
                 ui.run()
                 self.assertIn(case["tip"], ui.get(ui.result))
+                self.assertEqual("실행 시간 비교 · 가상 예시" in ui.get(ui.result), engine == "PostgreSQL")
                 ui.app.update()
         ui.put(ui.before, "SELECT 1")
         self.assertIsNone(ui.current_example())

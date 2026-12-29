@@ -268,6 +268,21 @@ def plan_nodes(plan):
 def execution_time(plan):
     obj = pg_json(plan)
     if obj:
-        return obj.get('Execution Time')
-    m = re.search(r'Execution Time:\s*([\d.]+)\s*ms', plan, re.I)
+        value = obj.get('Execution Time')
+        return value if type(value) in (int, float) and value >= 0 else None
+    m = re.search(r'^\s*Execution Time:\s*(\d+(?:\.\d+)?)\s*ms\b', plan, re.I | re.M)
     return float(m[1]) if m else None
+
+
+def timing_summary(before_plan, after_plan):
+    before, after = execution_time(before_plan), execution_time(after_plan)
+    title = '실행 시간 비교'
+    if any('ms (가상)' in plan for plan in (before_plan, after_plan)):
+        title += ' · 가상 예시'
+    change = '실행 시간 변화율 비교 불가'
+    if before and after is not None:
+        rate = (before - after) / before * 100
+        direction = '증가율' if rate < 0 else '감소율'
+        change = f'실행 시간 {direction} {abs(rate):.2f}%'
+    times = [('AS-IS', before), ('TO-BE', after)]
+    return title, times, change
