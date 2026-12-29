@@ -235,6 +235,10 @@ def clear(parent):
 def label(parent, text, size=15, bold=False):
     ctk.CTkLabel(parent, text=text, text_color=INK, font=(FONT, size, 'bold' if bold else 'normal'), wraplength=900, justify='left').pack(anchor='w', padx=12, pady=6)
 
+def format_ms(value):
+    return f'{value:.3f} ms' if value is not None else '미입력'
+
+
 def render_dashboard(original, proposed, report, notes):
     summary_tab = views.tab('종합 분석')
     clear(summary_tab)
@@ -258,9 +262,14 @@ def render_dashboard(original, proposed, report, notes):
         bar.pack(fill='x', padx=12, pady=5)
         bar.set((value or 0) / maximum)
     if dbms.get() == 'PostgreSQL':
-        for title, plan_text in [('AS-IS', get(pb)), ('TO-BE', get(pa))]:
-            elapsed = analyzer.execution_time(plan_text)
-            label(summary, f'{title} Execution Time: {elapsed} ms' if elapsed is not None else f'{title} Execution Time: 미입력')
+        heading, times, change = analyzer.timing_summary(get(pb), get(pa))
+        label(summary, f'{heading}    {change}', 18, True)
+        maximum = max(value or 0 for _, value in times) or 1
+        for (side, elapsed), color in zip(times, ('#64748b', '#16a34a')):
+            label(summary, f'{side}  {format_ms(elapsed)}')
+            bar = ctk.CTkProgressBar(summary, height=10, progress_color=color)
+            bar.pack(fill='x', padx=12, pady=5)
+            bar.set((elapsed or 0) / maximum)
     label(summary, '주요 변경사항', 18, True)
     for note in notes:
         label(summary, note)
@@ -367,6 +376,10 @@ def run():
     report = analyzer.analyze(original, proposed, get(raw), get(pb), get(pa), dbms.get())
     if notes:
         report = '자동 개선 후보\n' + '\n'.join(notes) + '\n\n' + report
+    if dbms.get() == 'PostgreSQL':
+        heading, times, change = analyzer.timing_summary(get(pb), get(pa))
+        comparison = ' → '.join(f'{side} {format_ms(value)}' for side, value in times)
+        report = f'{heading}\n{comparison} · {change}\n\n{report}'
     case = current_example()
     if case:
         tip = f"{case['title']} · {case['dbms']} 가상 실행계획 — {case['tip']}"
