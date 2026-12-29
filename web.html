@@ -213,9 +213,120 @@
   "reference": "MongoDB는 DBMS에서 선택한 뒤 explain JSON을 입력하세요."
 }
 </script>
-<script type="application/json" id="mongoExample">{"dbms": "MongoDB", "title": "결제 완료 주문", "tip": "상태 인덱스 적용 전후의 검사 문서 수를 비교합니다.", "before": "", "after": "", "metadata": "", "table": "orders", "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"COLLSCAN\"\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 12500,\n    \"totalKeysExamined\": 0,\n    \"nReturned\": 82,\n    \"executionTimeMillis\": 28\n  }\n}", "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"status_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 82,\n    \"totalKeysExamined\": 82,\n    \"nReturned\": 82,\n    \"executionTimeMillis\": 2\n  }\n}"}</script>
 <script type="application/json" id="exampleData">
 {
+  "MongoDB": [
+    {
+      "dbms": "MongoDB",
+      "title": "결제 완료 주문",
+      "tip": "상태 인덱스 적용 전후의 검사 문서 수를 비교합니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "table": "orders",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"COLLSCAN\"\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 12500,\n    \"totalKeysExamined\": 0,\n    \"nReturned\": 82,\n    \"executionTimeMillis\": 28\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"status_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 82,\n    \"totalKeysExamined\": 82,\n    \"nReturned\": 82,\n    \"executionTimeMillis\": 2\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "회원 이메일 조회",
+      "table": "members",
+      "tip": "이메일 단건 조회에 고유 인덱스를 사용합니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"COLLSCAN\"\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 84500,\n    \"totalKeysExamined\": 0,\n    \"nReturned\": 1,\n    \"executionTimeMillis\": 73\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"email_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 1,\n    \"totalKeysExamined\": 1,\n    \"nReturned\": 1,\n    \"executionTimeMillis\": 1\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "최근 로그인 이력",
+      "table": "logins",
+      "tip": "사용자와 접속 시각을 묶은 인덱스로 정렬 단계를 줄입니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"SORT\",\n      \"inputStage\": {\n        \"stage\": \"FETCH\",\n        \"inputStage\": {\n          \"stage\": \"IXSCAN\",\n          \"indexName\": \"userId_1\"\n        }\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 3910,\n    \"totalKeysExamined\": 3910,\n    \"nReturned\": 20,\n    \"executionTimeMillis\": 25\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"LIMIT\",\n      \"inputStage\": {\n        \"stage\": \"FETCH\",\n        \"inputStage\": {\n          \"stage\": \"IXSCAN\",\n          \"indexName\": \"userId_1_loggedAt_-1\"\n        }\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 20,\n    \"totalKeysExamined\": 20,\n    \"nReturned\": 20,\n    \"executionTimeMillis\": 2\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "창고별 재고 부족",
+      "table": "inventory",
+      "tip": "창고와 재고 수량을 함께 검색해 검사 범위를 좁힙니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"warehouse_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 6800,\n    \"totalKeysExamined\": 6800,\n    \"nReturned\": 46,\n    \"executionTimeMillis\": 37\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"warehouse_1_stock_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 46,\n    \"totalKeysExamined\": 46,\n    \"nReturned\": 46,\n    \"executionTimeMillis\": 3\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "상품 가격 목록",
+      "table": "products",
+      "tip": "필요한 필드를 인덱스에 포함해 원본 문서 조회를 생략합니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"PROJECTION_SIMPLE\",\n      \"inputStage\": {\n        \"stage\": \"FETCH\",\n        \"inputStage\": {\n          \"stage\": \"IXSCAN\",\n          \"indexName\": \"category_1\"\n        }\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 320,\n    \"totalKeysExamined\": 320,\n    \"nReturned\": 320,\n    \"executionTimeMillis\": 14\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"PROJECTION_COVERED\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"category_1_price_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 0,\n    \"totalKeysExamined\": 320,\n    \"nReturned\": 320,\n    \"executionTimeMillis\": 2\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "만료 세션 검색",
+      "table": "sessions",
+      "tip": "만료 시각 범위에 인덱스를 적용합니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"COLLSCAN\"\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 46200,\n    \"totalKeysExamined\": 0,\n    \"nReturned\": 174,\n    \"executionTimeMillis\": 51\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"expiresAt_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 174,\n    \"totalKeysExamined\": 174,\n    \"nReturned\": 174,\n    \"executionTimeMillis\": 4\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "지역별 매장 검색",
+      "table": "stores",
+      "tip": "도시와 영업 상태 조건을 복합 인덱스로 처리합니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"isOpen_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 8200,\n    \"totalKeysExamined\": 8200,\n    \"nReturned\": 63,\n    \"executionTimeMillis\": 33\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"city_1_isOpen_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 63,\n    \"totalKeysExamined\": 63,\n    \"nReturned\": 63,\n    \"executionTimeMillis\": 2\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "고객 연락처 검색",
+      "table": "customers",
+      "tip": "이메일 또는 전화번호 조건마다 별도 인덱스를 활용합니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"COLLSCAN\"\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 55000,\n    \"totalKeysExamined\": 0,\n    \"nReturned\": 2,\n    \"executionTimeMillis\": 62\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"OR\",\n        \"inputStages\": [\n          {\n            \"stage\": \"IXSCAN\",\n            \"indexName\": \"email_1\"\n          },\n          {\n            \"stage\": \"IXSCAN\",\n            \"indexName\": \"phone_1\"\n          }\n        ]\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 2,\n    \"totalKeysExamined\": 2,\n    \"nReturned\": 2,\n    \"executionTimeMillis\": 1\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "인기 게시물 조회",
+      "table": "posts",
+      "tip": "조회 수 내림차순 인덱스로 상위 10건만 읽습니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"SORT\",\n      \"inputStage\": {\n        \"stage\": \"COLLSCAN\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 93000,\n    \"totalKeysExamined\": 0,\n    \"nReturned\": 10,\n    \"executionTimeMillis\": 98\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"LIMIT\",\n      \"inputStage\": {\n        \"stage\": \"FETCH\",\n        \"inputStage\": {\n          \"stage\": \"IXSCAN\",\n          \"indexName\": \"views_-1\"\n        }\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 10,\n    \"totalKeysExamined\": 10,\n    \"nReturned\": 10,\n    \"executionTimeMillis\": 1\n  }\n}"
+    },
+    {
+      "dbms": "MongoDB",
+      "title": "미처리 알림 조회",
+      "table": "notifications",
+      "tip": "수신자와 읽음 상태를 함께 조회해 불필요한 문서 검사를 줄입니다.",
+      "before": "",
+      "after": "",
+      "metadata": "",
+      "beforePlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"recipientId_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 1200,\n    \"totalKeysExamined\": 1200,\n    \"nReturned\": 15,\n    \"executionTimeMillis\": 11\n  }\n}",
+      "afterPlan": "{\n  \"queryPlanner\": {\n    \"winningPlan\": {\n      \"stage\": \"FETCH\",\n      \"inputStage\": {\n        \"stage\": \"IXSCAN\",\n        \"indexName\": \"recipientId_1_read_1\"\n      }\n    }\n  },\n  \"executionStats\": {\n    \"totalDocsExamined\": 15,\n    \"totalKeysExamined\": 15,\n    \"nReturned\": 15,\n    \"executionTimeMillis\": 1\n  }\n}"
+    }
+  ],
   "Oracle": [
     {
       "title": "일별 주문",
@@ -458,10 +569,8 @@
   el("dbms").addEventListener("change", renderGuide);
   const fields = ["dbms", "before", "after", "metadata", "beforePlan", "afterPlan"];
   const examplesByDbms = JSON.parse(el("exampleData").textContent);
-  examplesByDbms.MongoDB = [JSON.parse(el("mongoExample").textContent)];
   const mongoMode = () => el("dbms").value === "MongoDB";
   const lastExamples = new Map();
-  let example = null;
   const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
   const format = value => value == null ? "미입력" : number.format(value);
   let resultSubtitle = "";
@@ -496,21 +605,18 @@
     if (running) return;
     const dbms = el("dbms").value;
     const choices = examplesByDbms[dbms].filter(item => item !== lastExamples.get(dbms));
-    example = choices[Math.floor(Math.random() * choices.length)] || examplesByDbms[dbms][0];
+    const example = choices[Math.floor(Math.random() * choices.length)];
+    lastExamples.set(dbms, example);
     if (mongoMode()) {
       el("mongoBefore").value = example.beforePlan;
       el("mongoAfter").value = example.afterPlan;
-      el("resultTab").disabled = true;
-      showView("input");
-      showStatus(example.title + " · 가상 실행계획 — " + example.tip);
-      return;
+    } else {
+      for (const field of fields) el(field).value = example[field];
+      el("owner").value = dbms === "Oracle" ? "DEMO" : "public";
+      el("tableNames").value = example.table;
+      el("metadataScript").value = "";
+      el("copyScript").disabled = true;
     }
-    lastExamples.set(dbms, example);
-    for (const field of fields) el(field).value = example[field];
-    el("owner").value = dbms === "Oracle" ? "DEMO" : "public";
-    el("tableNames").value = example.table;
-    el("metadataScript").value = "";
-    el("copyScript").disabled = true;
     el("resultTab").disabled = true;
     el("metadataPreview").hidden = true;
     showView("input");
@@ -577,7 +683,7 @@
     el("reduction").textContent = data.reduction == null ? "비교 불가" : Math.abs(data.reduction).toFixed(2) + "%";
     el("originalSql").textContent = data.before;
     el("proposedSql").textContent = data.after;
-    latestReport = (mongo && demo ? examplesByDbms.MongoDB[0].title + " · 가상 실행계획\n" : "") + renderTiming(input, data, demo) + data.report;
+    latestReport = (mongo && demo ? lastExamples.get(input.dbms).title + " · 가상 실행계획\n" : "") + renderTiming(input, data, demo) + data.report;
     el("report").parentElement.open = mongo;
     el("report").textContent = latestReport;
   }
@@ -631,7 +737,7 @@
     if (running) return;
     const input = Object.fromEntries(fields.map(field => [field, el(field).value]));
     if (mongoMode()) Object.assign(input, {before:"", after:"", metadata:"", beforePlan:el("mongoBefore").value, afterPlan:el("mongoAfter").value});
-    const sample = mongoMode() ? examplesByDbms.MongoDB[0] : example;
+    const sample = lastExamples.get(input.dbms);
     const isExample = sample && fields.every(field => input[field] === sample[field]);
     running = true;
     el("example").disabled = true;
@@ -720,7 +826,7 @@
     el("before").required = !mongo;
     el("mongoBefore").required = mongo;
     el("mongoInputs").hidden = !mongo;
-    el("example").textContent = mongo ? "MongoDB 예시" : el("dbms").value + " 랜덤 예시";
+    el("example").textContent = el("dbms").value + " 랜덤 예시";
     showView("input");
   }
   el("dbms").addEventListener("change", () => {

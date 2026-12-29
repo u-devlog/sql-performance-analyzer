@@ -23,7 +23,10 @@ class Desktop(unittest.TestCase):
         self.addCleanup(ui.dbms.set, "Oracle")
         ui.put(ui.before, "SELECT 1")
         ui.dbms.set("MongoDB")
-        ui.load_example()
+        self.addCleanup(ui.last_examples.clear)
+        ui.last_examples.clear()
+        with patch.object(ui.random, "choice", side_effect=lambda items: items[0]):
+            ui.load_example()
         ui.run()
         self.assertIn("IXSCAN status_1", ui.get(ui.result))
         self.assertIn("12,500", ui.get(ui.result))
@@ -33,6 +36,37 @@ class Desktop(unittest.TestCase):
         ui.run()
         self.assertEqual(ui.export_snapshot["title"], "")
         self.assertNotIn("IXSCAN", ui.get(ui.result))
+
+    def test_mongo_random_examples(self):
+        self.addCleanup(ui.dbms.set, "Oracle")
+        self.addCleanup(ui.last_examples.clear)
+        ui.last_examples.clear()
+        cases = ui.read_examples()["MongoDB"]
+        self.assertEqual(len(cases), 10)
+        self.assertEqual(len({c["title"] for c in cases}), 10)
+        self.assertEqual(len({c["beforePlan"] for c in cases}), 10)
+        ui.dbms.set("MongoDB")
+        for i, case in enumerate(cases):
+            with self.subTest(title=case["title"]):
+                with patch.object(ui.random, "choice", return_value=case) as pick:
+                    ui.load_example()
+                choices = pick.call_args.args[0]
+                self.assertEqual(len(choices), 9 if i else 10)
+                if i:
+                    self.assertNotIn(cases[i-1], choices)
+                self.assertIn(case, choices)
+                a, b, _, _ = ui.mongo_plan.compare(ui.get(ui.mongo_before), ui.get(ui.mongo_after))
+                self.assertEqual(a.returned, b.returned)
+                self.assertLess(b.docs, a.docs)
+                self.assertLess(b.ms, a.ms)
+        ui.run()
+        self.assertEqual(ui.export_snapshot["title"], cases[-1]["title"])
+        ui.dbms.set("Oracle")
+        ui.load_example()
+        ui.dbms.set("MongoDB")
+        with patch.object(ui.random, "choice", side_effect=lambda items: items[0]) as pick:
+            ui.load_example()
+        self.assertNotIn(cases[-1], pick.call_args.args[0])
 
     def test_plan_guide(self):
         ui.tabs.set("실행계획")
@@ -52,7 +86,8 @@ class Desktop(unittest.TestCase):
 
     def test_example_catalog(self):
         catalog = ui.read_examples()
-        self.assertEqual(set(catalog), {"Oracle", "PostgreSQL"})
+        self.assertEqual(set(catalog), {"Oracle", "PostgreSQL", "MongoDB"})
+        catalog.pop("MongoDB")
         for engine, cases in catalog.items():
             self.assertEqual(len(cases), 10)
             self.assertEqual(len({c["before"] for c in cases}), 10)

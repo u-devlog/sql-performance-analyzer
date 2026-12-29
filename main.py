@@ -411,27 +411,28 @@ def current_example():
 
 def load_example():
     engine = dbms.get()
-    if engine == 'MongoDB':
-        case = read_web_data('mongoExample')
-        put(mongo_before, case['beforePlan'])
-        put(mongo_after, case['afterPlan'])
-        tabs.set('실행계획')
-        mongo_hint.configure(text='결제 완료 주문 · 가상 예시를 불러왔습니다.')
-        return
     cases = read_examples()[engine]
     case = random.choice([item for item in cases if item != last_examples.get(engine)])
-    for key, box in example_boxes.items():
-        put(box, case[key])
-    for entry, value in [(owner, 'DEMO' if engine == 'Oracle' else 'public'), (names, case['table'])]:
-        entry.delete(0, 'end')
-        entry.insert(0, value)
-    put(query, '')
-    register()
+    if engine == 'MongoDB':
+        put(mongo_before, case['beforePlan'])
+        put(mongo_after, case['afterPlan'])
+        mongo_hint.configure(text=f"{case['title']} · 가상 실행계획")
+    else:
+        for key, box in example_boxes.items():
+            put(box, case[key])
+        for entry, value in [(owner, 'DEMO' if engine == 'Oracle' else 'public'), (names, case['table'])]:
+            entry.delete(0, 'end')
+            entry.insert(0, value)
+        put(query, '')
+        register()
     last_examples[engine] = case
     put(result, '')
     for title in ('종합 분석', '상세 비교', '실행계획', '인덱스 추천'):
         clear(views.tab(title))
     views.set('종합 분석')
+    if engine == 'MongoDB':
+        tabs.set('실행계획')
+        return
     tabs.set('SQL 비교')
     sql_hint.configure(text=f"{case['title']} · 가상 실행계획 — {case['tip']}")
 
@@ -442,8 +443,8 @@ export_snapshot = {}
 def run_mongo():
     left, right = get(mongo_before), get(mongo_after)
     a, b, notes, report = mongo_plan.compare(left, right)
-    sample = read_web_data('mongoExample')
-    demo = (left, right) == (sample['beforePlan'], sample['afterPlan'])
+    sample = last_examples.get('MongoDB')
+    demo = sample is not None and (left, right) == (sample['beforePlan'], sample['afterPlan'])
     if demo:
         report = sample['title'] + ' · 가상 실행계획\n\n' + report
         notes.insert(0, sample['title'] + ' · 가상 실행계획')
@@ -519,7 +520,9 @@ result_example_button.pack(side='right', padx=6)
 mongo_actions = row(guide_bar)
 mongo_hint = ctk.CTkLabel(mongo_actions, text_color=MUTED, font=(FONT, 13))
 mongo_hint.pack(side='left', padx=8)
-button(mongo_actions, 'MongoDB 예시', guard(load_example)).pack(side='left', padx=8)
+mongo_example_button = button(mongo_actions, 'MongoDB 랜덤 예시', guard(load_example))
+mongo_example_button.configure(width=160)
+mongo_example_button.pack(side='left', padx=8)
 button(mongo_actions, '분석 시작', guard(run), primary=True).pack(side='left')
 
 
@@ -532,7 +535,8 @@ def update_example_buttons(*_):
             plan_boxes.pack_forget()
             mongo_boxes.pack(fill='both', expand=True)
             mongo_actions.pack(side='right')
-            mongo_hint.configure(text='원본 JSON만으로도 분석할 수 있습니다.')
+            previous = last_examples.get('MongoDB')
+            mongo_hint.configure(text=f"{previous['title']} · 가상 실행계획" if previous else '원본 JSON만으로도 분석할 수 있습니다.')
             tabs.set('실행계획')
         else:
             mongo_boxes.pack_forget()
@@ -542,7 +546,7 @@ def update_example_buttons(*_):
     if guide_panel.winfo_manager():
         render_guide()
     for control in (example_button, result_example_button):
-        control.configure(text='MongoDB 예시' if mongo else f'{dbms.get()} 랜덤 예시')
+        control.configure(text=f'{dbms.get()} 랜덤 예시')
     sql_hint.configure(text=default_hint)
 
 
