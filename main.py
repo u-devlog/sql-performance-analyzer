@@ -214,8 +214,46 @@ def register():
     data = analyzer.metadata(get(raw), dbms.get())
     put(preview, '\n\n'.join((f"{o}.{t} | NUM_ROWS: {v['rows']}\n" + '\n'.join((n + ' : ' + ', '.join((c for _, c in sorted(i['columns']))) for n, i in v['indexes'].items())) for (o, t), v in data.items())))
 button(controls, text='등록', command=guard(register)).pack(side='left', padx=4)
-pb = textbox(tabs.tab('실행계획'), 'AS-IS 실행계획')
-pa = textbox(tabs.tab('실행계획'), 'TO-BE 실행계획')
+plan_tab = tabs.tab('실행계획')
+guide_bar = row(plan_tab)
+guide_bar.pack(fill='x', padx=6, pady=4)
+guide_panel = ctk.CTkFrame(plan_tab, fg_color=PANEL, border_color=LINE, border_width=1, corner_radius=14)
+
+
+def render_guide():
+    engine = dbms.get()
+    guide = guide_data[engine]
+    guide_tools.configure(text=f"{engine}   ·   {guide['tools']}")
+    guide_query.configure(text=guide['query'])
+    guide_note.configure(text=guide['note'])
+
+
+def toggle_guide():
+    if guide_panel.winfo_manager():
+        guide_panel.pack_forget()
+        guide_button.configure(text='▸  실행계획 확인 방법')
+    else:
+        render_guide()
+        guide_panel.pack(before=plan_boxes, fill='x', padx=6, pady=4)
+        guide_button.configure(text='▾  실행계획 확인 방법')
+
+
+guide_button = button(guide_bar, '▸  실행계획 확인 방법', toggle_guide)
+guide_button.configure(width=178, height=32, corner_radius=16, fg_color=TINT, text_color=ACCENT)
+guide_button.pack(side='left')
+guide_tools = ctk.CTkLabel(guide_panel, text='', text_color=ACCENT, font=(FONT, 14, 'bold'))
+guide_tools.pack(anchor='w', padx=18, pady=(8, 2))
+guide_query = ctk.CTkLabel(guide_panel, text='', font=('Consolas', 14), fg_color=BG, text_color=INK,
+                           anchor='w', justify='left', padx=12, pady=6, corner_radius=7)
+guide_query.pack(fill='x', padx=16)
+guide_note = ctk.CTkLabel(guide_panel, text='', text_color=INK, font=(FONT, 13), wraplength=800, justify='left')
+guide_note.pack(anchor='w', padx=18)
+guide_reference = ctk.CTkLabel(guide_panel, text='', text_color=MUTED, font=(FONT, 12))
+guide_reference.pack(anchor='w', padx=18, pady=(0, 6))
+plan_boxes = row(plan_tab)
+plan_boxes.pack(fill='both', expand=True)
+pb = textbox(plan_boxes, 'AS-IS 실행계획')
+pa = textbox(plan_boxes, 'TO-BE 실행계획')
 r = tabs.tab('분석 결과')
 actions = row(r)
 actions.pack(fill='x')
@@ -322,14 +360,20 @@ def render_dashboard(original, proposed, report, notes, timing):
     views.set('종합 분석')
 
 # The embedded JSON keeps both clients on the same offline example catalog.
-def read_examples():
+def read_web_data(data_id):
     html = Path(__file__).with_name('web.html').read_text(encoding='utf8')
-    match = re.search(r'<script[^>]*id="exampleData"[^>]*>(.*?)</script>', html, re.S)
+    match = re.search(rf'<script[^>]*id="{data_id}"[^>]*>(.*?)</script>', html, re.S)
     if not match:
-        raise ValueError('예시 데이터를 찾을 수 없습니다.')
+        raise ValueError(f'{data_id} 데이터를 찾을 수 없습니다.')
     return json.loads(match[1])
 
 
+def read_examples():
+    return read_web_data('exampleData')
+
+
+guide_data = read_web_data('planGuideData')
+guide_reference.configure(text=guide_data['reference'])
 last_examples = {}
 example_boxes = {'before': before, 'after': after, 'metadata': raw, 'beforePlan': pb, 'afterPlan': pa}
 
@@ -419,6 +463,8 @@ result_example_button.pack(side='right', padx=6)
 
 
 def update_example_buttons(*_):
+    if guide_panel.winfo_manager():
+        render_guide()
     for control in (example_button, result_example_button):
         control.configure(text=f'{dbms.get()} 랜덤 예시')
     sql_hint.configure(text=default_hint)

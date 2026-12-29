@@ -61,6 +61,20 @@ PowerShell에서 `py web.py`를 실행하고 [로컬 웹 화면](http://127.0.0.
 - **실행계획** 탭에 원본과 개선안의 실행계획을 각각 붙여넣습니다. **분석 결과**에서 **분석 실행**을 누르면 입력한 자료로 다시 분석합니다.
 - **Excel 저장**으로 보고서를 내보내거나 **이력 저장**으로 로컬에 보관합니다. **분석 이력**에서 **새로고침**을 누르면 저장된 보고서가 표시됩니다.
 
+### DB별 실행계획 확인 방법
+
+웹에서는 **분석 입력** 화면 상단에서, 데스크톱에서는 **실행계획** 탭에서 **실행계획 확인 방법**을 누르세요. 버튼을 다시 누르면 도움말이 접힙니다.
+
+도움말을 펼친 채 **DBMS**를 바꾸면 추천 도구와 조회 명령도 바뀝니다. DB 도구에서 원본 SQL과 개선 SQL의 실행계획을 각각 조회한 뒤 **AS-IS**와 **TO-BE** 실행계획 칸에 붙여넣으세요.
+
+| DBMS | 대표 도구 | 조회 계획 확인 |
+|---|---|---|
+| Oracle | Toad for Oracle, SQL Developer | `EXPLAIN PLAN FOR SELECT * FROM orders;` 실행 후 같은 세션에서 [`SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY());`](https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_XPLAN.html) 실행 |
+| PostgreSQL | pgAdmin, DBeaver | [`EXPLAIN SELECT * FROM orders;`](https://www.postgresql.org/docs/current/sql-explain.html) 실행 |
+| MongoDB (참고용) | MongoDB Compass, mongosh | [Compass](https://www.mongodb.com/docs/compass/query-plan/)에서 컬렉션 선택 → 필터 입력 → **Explain** 또는 [mongosh](https://www.mongodb.com/docs/manual/reference/method/cursor.explain/)에서 `db.orders.find({status: "PAID"}).explain("queryPlanner")` 실행 |
+
+`orders`와 조회 조건은 실제 환경에 맞게 바꾸세요. PostgreSQL의 `EXPLAIN ANALYZE`와 MongoDB의 `explain("executionStats")`는 실제로 조회를 실행해 통계를 수집합니다. 현재 앱은 Oracle과 PostgreSQL 실행계획만 분석합니다.
+
 ## Excel 보고서
 
 분석을 실행한 뒤 **분석 결과 → Excel 저장**을 누릅니다. 웹에서는 보고서를 바로 다운로드하고, 데스크톱에서는 저장 창에 기본 파일명이 표시됩니다. 저장 위치와 이름은 원하는 대로 바꿀 수 있습니다.
@@ -131,7 +145,7 @@ Oracle 10개와 PostgreSQL 10개 예시의 실행 시간과 Cost는 모두 **학
 
 ## 자동 테스트 결과
 
-Windows와 Python 3.13에서 아래 35건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
+Windows와 Python 3.13에서 아래 36건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
 
 | 테스트 영역 | 확인한 내용 | 통과 / 전체 |
 | --- | --- | ---: |
@@ -139,11 +153,11 @@ Windows와 Python 3.13에서 아래 35건을 검증했습니다. [GitHub Actions
 | 인덱스 추천 | 신규 후보, 기존 인덱스 중복 방지, OR 조건과 PostgreSQL의 자동 DDL 보류 | 4 / 4 |
 | SQL 변환 및 경고 | 윤일, 연말, 잘못된 날짜, `COUNT(*)`와 `SELECT *` 경고 구분 | 5 / 5 |
 | 실행계획 | Oracle 표 형식, PostgreSQL 텍스트·JSON, Cost 및 실행 시간 변화율, 누락·0 처리 | 6 / 6 |
-| 데스크톱 화면 | 탭과 테마 전환, Oracle 자동 분석, PostgreSQL 비교, 메타데이터 등록, Oracle 실행 시간 누락 처리 | 5 / 5 |
+| 데스크톱 화면 | 탭과 테마 전환, Oracle 자동 분석, PostgreSQL 비교, 메타데이터 등록, Oracle 실행 시간 누락 처리, DBMS별 실행계획 도움말 전환 | 6 / 6 |
 | 데스크톱 랜덤 예시 | 예시 20개 분석 및 메타데이터 확인, DBMS 전환과 직전 예시 중복 방지 | 2 / 2 |
 | Excel 보고서 | 웹 내보내기, 데스크톱 기본 파일명과 연속 저장 시 중복 방지, 비교 차트와 색상, 누락·증가·기준값 0 처리 | 4 / 4 |
 | 파일 및 이력 | Excel 내용 검증, SQLite 이력 저장·조회, 빈 보고서 저장 방지 | 3 / 3 |
-| **합계** | | **35 / 35** |
+| **합계** | | **36 / 36** |
 
 샘플 SQL과 실행계획을 사용했습니다. 실제 DB에서의 성능 개선과 쿼리 결과 동일성, 웹 화면은 검증 범위에 포함되지 않습니다.
 
