@@ -1,10 +1,7 @@
 """Local browser interface for SQL Performance Analyzer."""
 
 import json
-import re
 import sqlite3
-from datetime import datetime
-from time import time_ns
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
@@ -12,7 +9,7 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 from threading import Lock
 
-from excel_report import build_report
+from excel_report import build_report, export_filename
 from sqlglot.errors import SqlglotError
 
 import analyzer
@@ -21,20 +18,6 @@ from local_launch import WEB_PORT, open_desktop_window
 
 HISTORY_PATH = Path(__file__).with_name("history.db")
 DESKTOP_LOCK = Lock()
-EXPORT_LOCK = Lock()
-_last_export_ms = 0
-
-
-def export_filename(dbms, title):
-    global _last_export_ms
-    # Serialize timestamps across browser tabs, including simultaneous requests.
-    with EXPORT_LOCK:
-        stamp = _last_export_ms = max(time_ns() // 1_000_000, _last_export_ms + 1)
-    seconds, millis = divmod(stamp, 1000)
-    date = datetime.fromtimestamp(seconds).strftime("%Y%m%d_%H%M%S")
-    engine = dbms if dbms in ("Oracle", "PostgreSQL") else "SQL"
-    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", title)[:60].strip(" ._") or "직접입력"
-    return f"{engine}_{name}_{date}_{millis:03d}.xlsx"
 
 
 def history_db():

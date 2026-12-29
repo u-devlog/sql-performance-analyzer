@@ -1,4 +1,8 @@
 """Shared Excel export for the desktop and local web application."""
+import re
+from datetime import datetime
+from threading import Lock
+from time import time_ns
 from itertools import zip_longest
 from openpyxl.chart.series import SeriesLabel
 from math import ceil, isfinite
@@ -12,6 +16,22 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 import analyzer
+
+EXPORT_LOCK = Lock()
+_last_export_ms = 0
+
+
+def export_filename(dbms, title):
+    global _last_export_ms
+    # Serialize timestamps within this process, including simultaneous requests.
+    with EXPORT_LOCK:
+        stamp = _last_export_ms = max(time_ns() // 1_000_000, _last_export_ms + 1)
+    seconds, millis = divmod(stamp, 1000)
+    date = datetime.fromtimestamp(seconds).strftime("%Y%m%d_%H%M%S")
+    engine = dbms if dbms in ("Oracle", "PostgreSQL") else "SQL"
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", title)[:60].strip(" ._") or "직접입력"
+    return f"{engine}_{name}_{date}_{millis:03d}.xlsx"
+
 
 NAVY, BLUE, TEAL, RED = "162E49", "4165C4", "087660", "B83D35"
 INK, PALE, WHITE = "223952", "F1F5FA", "FFFFFF"

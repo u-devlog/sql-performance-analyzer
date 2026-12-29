@@ -7,7 +7,7 @@ import random
 import re
 import tkinter as tk
 from tkinter import ttk
-from excel_report import build_report
+from excel_report import build_report, export_filename
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -399,12 +399,13 @@ def run():
     tabs.set('분석 결과')
 
 def export():
-    path = filedialog.asksaveasfilename(defaultextension='.xlsx', filetypes=[('Excel', '*.xlsx')])
-    if not path:
-        return
     report = get(result)
-    workbook = build_report(**export_snapshot) if export_snapshot.get('report') == report else build_report(report)
-    workbook.save(path)
+    details = export_snapshot if export_snapshot.get('report') == report else {'report': report}
+    filename = export_filename(details.get('dbms', dbms.get()), details.get('title', ''))
+    path = filedialog.asksaveasfilename(initialfile=filename, defaultextension='.xlsx',
+                                        filetypes=[('Excel', '*.xlsx')])
+    if path:
+        build_report(**details).save(path)
 
 button(sql_actions, '분석 시작', guard(run), primary=True).pack(side='right')
 button(actions, text='분석 실행', command=guard(run)).pack(side='left', padx=6)

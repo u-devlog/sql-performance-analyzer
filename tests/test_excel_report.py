@@ -4,8 +4,8 @@ from unittest.mock import Mock, patch
 
 from openpyxl import load_workbook
 
-from excel_report import build_report
-from web import AnalyzerHandler, export_filename
+from excel_report import build_report, export_filename
+from web import AnalyzerHandler
 
 
 class ExcelReport(unittest.TestCase):
@@ -31,7 +31,7 @@ class ExcelReport(unittest.TestCase):
         book.close()
 
     def test_export_filename(self):
-        with patch("web._last_export_ms", 0), patch("web.time_ns", return_value=1700000000123000000):
+        with patch("excel_report._last_export_ms", 0), patch("excel_report.time_ns", return_value=1700000000123000000):
             first = export_filename("Oracle", "주문/조회")
             second = export_filename("Oracle", "주문/조회")
             self.assertRegex(first, r"^Oracle_주문_조회_\d{8}_\d{6}_123\.xlsx$")
