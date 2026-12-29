@@ -276,8 +276,12 @@ def execution_time(plan):
 
 def timing_summary(before_plan, after_plan):
     before, after = execution_time(before_plan), execution_time(after_plan)
+    return timing_values(before, after, any('ms (가상)' in plan for plan in (before_plan, after_plan)))
+
+
+def timing_values(before, after, simulated=False):
     title = '실행 시간 비교'
-    if any('ms (가상)' in plan for plan in (before_plan, after_plan)):
+    if simulated:
         title += ' · 가상 예시'
     change = '실행 시간 변화율 비교 불가'
     if before and after is not None:

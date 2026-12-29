@@ -1,6 +1,7 @@
 import customtkinter as ctk
 from tkinter import messagebox, filedialog
 import analyzer
+import mongo_plan
 import difflib
 import json
 import random
@@ -64,7 +65,7 @@ def menu(title, values, **options):
     ctk.CTkLabel(bar, text=title, text_color=MUTED, font=(FONT, 12)).pack(side='right')
 
 
-menu('DBMS', ['Oracle', 'PostgreSQL'], variable=dbms)
+menu('DBMS', ['Oracle', 'PostgreSQL', 'MongoDB'], variable=dbms)
 menu('테마', ['System', 'Light', 'Dark'], command=ctk.set_appearance_mode)
 
 
@@ -225,6 +226,7 @@ def render_guide():
     guide = guide_data[engine]
     guide_tools.configure(text=f"{engine}   ·   {guide['tools']}")
     guide_query.configure(text=guide['query'])
+    guide_reference.configure(text='' if engine == 'MongoDB' else guide_data['reference'])
     guide_note.configure(text=guide['note'])
 
 
@@ -234,7 +236,7 @@ def toggle_guide():
         guide_button.configure(text='▸  실행계획 확인 방법')
     else:
         render_guide()
-        guide_panel.pack(before=plan_boxes, fill='x', padx=6, pady=4)
+        guide_panel.pack(before=plan_area, fill='x', padx=6, pady=4)
         guide_button.configure(text='▾  실행계획 확인 방법')
 
 
@@ -250,7 +252,12 @@ guide_note = ctk.CTkLabel(guide_panel, text='', text_color=INK, font=(FONT, 13),
 guide_note.pack(anchor='w', padx=18)
 guide_reference = ctk.CTkLabel(guide_panel, text='', text_color=MUTED, font=(FONT, 12))
 guide_reference.pack(anchor='w', padx=18, pady=(0, 6))
-plan_boxes = row(plan_tab)
+plan_area = row(plan_tab)
+plan_area.pack(fill='both', expand=True)
+mongo_boxes = row(plan_area)
+mongo_before = textbox(mongo_boxes, 'AS-IS · explain JSON', '필수')
+mongo_after = textbox(mongo_boxes, 'TO-BE · explain JSON', '선택')
+plan_boxes = row(plan_area)
 plan_boxes.pack(fill='both', expand=True)
 pb = textbox(plan_boxes, 'AS-IS 실행계획')
 pa = textbox(plan_boxes, 'TO-BE 실행계획')
@@ -262,7 +269,7 @@ views = ctk.CTkTabview(r, fg_color=BG, segmented_button_fg_color=LINE,
                        segmented_button_selected_hover_color=TINT, segmented_button_unselected_hover_color=TINT,
                        text_color=INK)
 views.pack(fill='both', expand=True)
-for name in ['종합 분석', 'SQL 비교', '실행계획', '인덱스 추천', '상세 로그']:
+for name in ['종합 분석', '상세 비교', '실행계획', '인덱스 추천', '상세 로그']:
     views.add(name)
 result = textbox(views.tab('상세 로그'), '분석 리포트')
 
@@ -277,22 +284,32 @@ def format_ms(value):
     return f'{value:.3f} ms' if value is not None else '미입력'
 
 
-def render_dashboard(original, proposed, report, notes, timing):
+def render_dashboard(original, proposed, report, notes, timing, plans=None):
     summary_tab = views.tab('종합 분석')
     clear(summary_tab)
     summary = ctk.CTkScrollableFrame(summary_tab, fg_color=BG)
     summary.pack(fill='both', expand=True)
-    a, b = (analyzer.cost(get(pb)), analyzer.cost(get(pa)))
+    if plans:
+        a, b = (plan.docs for plan in plans)
+        metric = '검사 문서 수'
+        nodes = [plan.nodes for plan in plans]
+    else:
+        a, b = analyzer.cost(get(pb)), analyzer.cost(get(pa))
+        metric = 'Cost'
+        nodes = [analyzer.plan_nodes(get(box)) for box in (pb, pa)]
     cards = ctk.CTkFrame(summary, fg_color='transparent')
     cards.pack(fill='x', pady=10)
-    values = [('AS-IS Cost', a), ('TO-BE Cost', b), ('Cost 감소율', f'{(a - b) / a * 100:.2f}%' if a and b is not None else None)]
+    rate = (a - b) / a * 100 if a and b is not None else None
+    change_label = '변화율' if rate is None else '증가율' if rate < 0 else '감소율'
+    values = [(f'AS-IS {metric}', a), (f'TO-BE {metric}', b),
+              (f'{metric} {change_label}', f'{abs(rate):.2f}%' if rate is not None else '비교 불가')]
     for i, (title, value) in enumerate(values):
         cards.grid_columnconfigure(i, weight=1)
         card = ctk.CTkFrame(cards, fg_color=PANEL, corner_radius=12)
         card.grid(row=0, column=i, sticky='ew', padx=5)
         label(card, title, 14)
         label(card, f'{value:,.2f}' if isinstance(value, float) else f'{value:,}' if isinstance(value, int) else value or '미입력', 30, True)
-    label(summary, 'Optimizer Cost 비교', 18, True)
+    label(summary, '검사 문서 수 비교' if plans else 'Optimizer Cost 비교', 18, True)
     maximum = max(a or 0, b or 0, 1)
     for title, value, color in [('AS-IS', a, '#64748b'), ('TO-BE', b, '#16a34a')]:
         label(summary, f"{title}: {(value if value is not None else '미입력')}")
@@ -308,16 +325,22 @@ def render_dashboard(original, proposed, report, notes, timing):
             bar = ctk.CTkProgressBar(summary, height=10, progress_color=color)
             bar.pack(fill='x', padx=12, pady=5)
             bar.set((elapsed or 0) / maximum)
-    label(summary, '주요 변경사항', 18, True)
+    if plans:
+        label(summary, '실행 통계', 18, True)
+        for side, item in zip(('AS-IS', 'TO-BE'), plans):
+            if item.nodes:
+                label(summary, side + '    ' + '   ·   '.join(item.summary().splitlines()[1:3]))
+    label(summary, '분석 안내' if plans else '주요 변경사항', 18, True)
     for note in notes:
         label(summary, note)
     if re.search('TO_CHAR\\s*\\(', original, re.I) and (not re.search('TO_CHAR\\s*\\(', proposed, re.I)):
         label(summary, 'TO_CHAR 함수 제거: 인덱스 활용 가능성 검토')
-    label(summary, 'Cost는 실제 실행 시간이 아닙니다. 결과 동일성 및 실행 통계 검증 필요.')
-    diff = views.tab('SQL 비교')
+    if not plans:
+        label(summary, 'Cost는 실제 실행 시간이 아닙니다. 결과 동일성 및 실행 통계 검증 필요.')
+    diff = views.tab('상세 비교')
     clear(diff)
     left = textbox(diff, 'AS-IS')
-    right = textbox(diff, 'TO-BE / 개선 후보')
+    right = textbox(diff, 'TO-BE' if plans else 'TO-BE / 개선 후보')
     for widget, color in [(left, '#fca5a5'), (right, '#86efac')]:
         widget.tag_config('changed', foreground=color, background='#374151')
     old, new = (original.splitlines(), proposed.splitlines())
@@ -329,18 +352,18 @@ def render_dashboard(original, proposed, report, notes, timing):
         widget.configure(state='disabled')
     plan = views.tab('실행계획')
     clear(plan)
-    for title, rawplan in [('AS-IS', get(pb)), ('TO-BE', get(pa))]:
+    for title, steps in zip(('AS-IS', 'TO-BE'), nodes):
         frame = ctk.CTkFrame(plan)
         frame.pack(side='left', fill='both', expand=True, padx=5, pady=5)
         label(frame, title, 18, True)
         tree = ttk.Treeview(frame, columns=('object',), show='tree headings')
         tree.heading('#0', text='Operation')
-        tree.heading('object', text='Object')
+        tree.heading('object', text='Index' if plans else 'Object')
         tree.column('#0', width=260)
         tree.column('object', width=140)
         tree.pack(fill='both', expand=True, padx=6, pady=6)
         stack = []
-        for ident, depth, op, obj in analyzer.plan_nodes(rawplan):
+        for ident, depth, op, obj in steps:
             while stack and stack[-1][0] >= depth:
                 stack.pop()
             item = tree.insert(stack[-1][1] if stack else '', 'end', text=f'{ident} {op}', values=(obj,), open=True)
@@ -356,7 +379,8 @@ def render_dashboard(original, proposed, report, notes, timing):
         label(card, line)
         if line.startswith('CREATE INDEX'):
             button(card, text='DDL 복사', command=lambda v=line: (app.clipboard_clear(), app.clipboard_append(v))).pack(anchor='e', padx=10, pady=5)
-    button(summary, text='개선 SQL 복사', command=lambda: (app.clipboard_clear(), app.clipboard_append(proposed))).pack(anchor='w', padx=12, pady=8)
+    if not plans:
+        button(summary, text='개선 SQL 복사', command=lambda: (app.clipboard_clear(), app.clipboard_append(proposed))).pack(anchor='w', padx=12, pady=8)
     views.set('종합 분석')
 
 # The embedded JSON keeps both clients on the same offline example catalog.
@@ -387,6 +411,13 @@ def current_example():
 
 def load_example():
     engine = dbms.get()
+    if engine == 'MongoDB':
+        case = read_web_data('mongoExample')
+        put(mongo_before, case['beforePlan'])
+        put(mongo_after, case['afterPlan'])
+        tabs.set('실행계획')
+        mongo_hint.configure(text='결제 완료 주문 · 가상 예시를 불러왔습니다.')
+        return
     cases = read_examples()[engine]
     case = random.choice([item for item in cases if item != last_examples.get(engine)])
     for key, box in example_boxes.items():
@@ -398,7 +429,7 @@ def load_example():
     register()
     last_examples[engine] = case
     put(result, '')
-    for title in ('종합 분석', 'SQL 비교', '실행계획', '인덱스 추천'):
+    for title in ('종합 분석', '상세 비교', '실행계획', '인덱스 추천'):
         clear(views.tab(title))
     views.set('종합 분석')
     tabs.set('SQL 비교')
@@ -408,7 +439,28 @@ def load_example():
 export_snapshot = {}
 
 
+def run_mongo():
+    left, right = get(mongo_before), get(mongo_after)
+    a, b, notes, report = mongo_plan.compare(left, right)
+    sample = read_web_data('mongoExample')
+    demo = (left, right) == (sample['beforePlan'], sample['afterPlan'])
+    if demo:
+        report = sample['title'] + ' · 가상 실행계획\n\n' + report
+        notes.insert(0, sample['title'] + ' · 가상 실행계획')
+    timing = None
+    if a.ms is not None or b.ms is not None:
+        timing = analyzer.timing_values(a.ms, b.ms, demo)
+    export_snapshot.update(report=report, dbms='MongoDB', before=a.summary(), after=b.summary(),
+                           beforePlan=left, afterPlan=right,
+                           title=sample['title'] if demo else '', tip=sample['tip'] if demo else '')
+    put(result, report)
+    render_dashboard(a.summary(), b.summary(), report, notes, timing, (a, b))
+    tabs.set('분석 결과')
+
+
 def run():
+    if dbms.get() == 'MongoDB':
+        return run_mongo()
     original = get(before)
     if not original.strip():
         raise ValueError('AS-IS SQL을 입력하세요.')
@@ -444,6 +496,8 @@ def run():
 
 def export():
     report = get(result)
+    if not report.strip():
+        raise ValueError('분석을 먼저 실행하세요.')
     details = export_snapshot if export_snapshot.get('report') == report else {'report': report}
     filename = export_filename(details.get('dbms', dbms.get()), details.get('title', ''))
     path = filedialog.asksaveasfilename(initialfile=filename, defaultextension='.xlsx',
@@ -462,11 +516,33 @@ result_example_button.configure(width=175)
 result_example_button.pack(side='right', padx=6)
 
 
+mongo_actions = row(guide_bar)
+mongo_hint = ctk.CTkLabel(mongo_actions, text_color=MUTED, font=(FONT, 13))
+mongo_hint.pack(side='left', padx=8)
+button(mongo_actions, 'MongoDB 예시', guard(load_example)).pack(side='left', padx=8)
+button(mongo_actions, '분석 시작', guard(run), primary=True).pack(side='left')
+
+
 def update_example_buttons(*_):
+    mongo = dbms.get() == 'MongoDB'
+    if mongo != bool(mongo_boxes.winfo_manager()):
+        for name in ('SQL 비교', '메타데이터'):
+            tabs.buttons[name][0].configure(state='disabled' if mongo else 'normal')
+        if mongo:
+            plan_boxes.pack_forget()
+            mongo_boxes.pack(fill='both', expand=True)
+            mongo_actions.pack(side='right')
+            mongo_hint.configure(text='원본 JSON만으로도 분석할 수 있습니다.')
+            tabs.set('실행계획')
+        else:
+            mongo_boxes.pack_forget()
+            mongo_actions.pack_forget()
+            plan_boxes.pack(fill='both', expand=True)
+            tabs.set('SQL 비교')
     if guide_panel.winfo_manager():
         render_guide()
     for control in (example_button, result_example_button):
-        control.configure(text=f'{dbms.get()} 랜덤 예시')
+        control.configure(text='MongoDB 예시' if mongo else f'{dbms.get()} 랜덤 예시')
     sql_hint.configure(text=default_hint)
 
 

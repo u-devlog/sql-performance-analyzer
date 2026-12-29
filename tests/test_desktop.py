@@ -19,6 +19,21 @@ class Desktop(unittest.TestCase):
         ui.tabs.set("SQL 비교")
         ui.app.update()
 
+    def test_mongo_example(self):
+        self.addCleanup(ui.dbms.set, "Oracle")
+        ui.put(ui.before, "SELECT 1")
+        ui.dbms.set("MongoDB")
+        ui.load_example()
+        ui.run()
+        self.assertIn("IXSCAN status_1", ui.get(ui.result))
+        self.assertIn("12,500", ui.get(ui.result))
+        self.assertEqual(ui.export_snapshot["dbms"], "MongoDB")
+        self.assertEqual(ui.get(ui.before), "SELECT 1")
+        ui.put(ui.mongo_after, "")
+        ui.run()
+        self.assertEqual(ui.export_snapshot["title"], "")
+        self.assertNotIn("IXSCAN", ui.get(ui.result))
+
     def test_plan_guide(self):
         ui.tabs.set("실행계획")
         self.assertFalse(ui.guide_panel.winfo_manager())
