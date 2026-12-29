@@ -76,7 +76,7 @@
   <div class="heading">
     <div><h1 id="title">SQL 분석</h1><p class="muted" id="subtitle">SQL과 실행계획을 입력해 변경 전후를 비교하세요.</p></div>
     <div class="actions">
-      <button type="button" id="example">Oracle 예시 불러오기</button>
+      <button type="button" id="example">Oracle 랜덤 예시</button>
       <button type="submit" form="analysis" class="primary" id="submit">분석 시작</button>
     </div>
   </div>
@@ -166,28 +166,134 @@
 <script>
   const el = id => document.getElementById(id);
   const fields = ["dbms", "before", "after", "metadata", "beforePlan", "afterPlan"];
-  const example = {
-    dbms: "Oracle",
-    before: "SELECT order_id, order_date\nFROM orders\nWHERE TO_CHAR(order_date, 'YYYYMMDD') = '20261201';",
-    after: "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= DATE '2026-12-01'\n  AND order_date <  DATE '2026-12-02';",
-    metadata: "",
-    beforePlan: [
-      "Plan hash value: 123456789",
+  // Each case assumes the listed index already exists. Costs are illustrative.
+  function oracleCase(title, tip, table, columns, before, after, oldCost, newCost,
+                      scan = "INDEX RANGE SCAN", covering = false) {
+    const index = "IX_" + table + "_01";
+    const metadata = [
+      "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION",
+      ...columns.split(",").map((column, i) =>
+        ["DEMO", table, 1000000, index, "NORMAL", "VALID", column, i + 1].join("\t"))
+    ].join("\n");
+    const plan = (cost, operations) => [
       "| Id | Operation | Name | Rows | Cost (%CPU) |",
-      "| 0 | SELECT STATEMENT | | 100 | 1,200 (1) |",
-      "|* 1 | TABLE ACCESS FULL | ORDERS | 100 | 1,200 (1) |"
-    ].join("\n"),
-    afterPlan: [
-      "Plan hash value: 987654321",
-      "| Id | Operation | Name | Rows | Cost (%CPU) |",
-      "| 0 | SELECT STATEMENT | | 100 | 30 (0) |",
-      "| 1 | TABLE ACCESS BY INDEX ROWID | ORDERS | 100 | 30 (0) |",
-      "|* 2 | INDEX RANGE SCAN | IX_ORDERS_DATE | 100 | 3 (0) |"
-    ].join("\n")
-  };
+      "| 0 | SELECT STATEMENT | | 100 | " + cost + " (1) |",
+      ...operations.map(([op, name, value], i) =>
+        "| " + (i + 1) + " | " + "  ".repeat(i + 1) + op + " | " + name + " | 100 | " + value + " (1) |")
+    ].join("\n");
+    const access = covering ? [] : [["TABLE ACCESS BY INDEX ROWID", table, newCost]];
+    access.push([scan, index, covering ? newCost : 3]);
+    return {
+      title, tip, table, dbms: "Oracle", before, after, metadata,
+      beforePlan: plan(oldCost, [["TABLE ACCESS FULL", table, oldCost]]),
+      afterPlan: plan(newCost, access)
+    };
+  }
+
+  const oracleExamples = [
+    oracleCase("일별 주문", "날짜 변환 대신 다음 날 직전까지 범위를 지정합니다.",
+      "ORDERS", "ORDER_DATE",
+      "SELECT order_id, order_date\nFROM orders\nWHERE TO_CHAR(order_date, 'YYYYMMDD') = '20261201';",
+      "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= DATE '2026-12-01'\n  AND order_date < DATE '2026-12-02';", 1200, 30),
+    oracleCase("월별 결제", "월 시작일과 다음 달 시작일로 결제 범위를 지정합니다.",
+      "PAYMENTS", "PAID_AT",
+      "SELECT payment_id, amount\nFROM payments\nWHERE TRUNC(paid_at, 'MM') = DATE '2026-11-01';",
+      "SELECT payment_id, amount\nFROM payments\nWHERE paid_at >= DATE '2026-11-01'\n  AND paid_at < DATE '2026-12-01';", 1850, 240),
+    oracleCase("회원명 검색", "첫 두 글자의 일치 조건을 접두어 검색으로 바꿉니다.",
+      "MEMBERS", "MEMBER_NAME",
+      "SELECT member_id, member_name\nFROM members\nWHERE SUBSTR(member_name, 1, 2) = '김민';",
+      "SELECT member_id, member_name\nFROM members\nWHERE member_name LIKE '김민%';", 930, 45),
+    oracleCase("상품 가격", "원 단위 정수 가격에서 할인액을 비교값 쪽으로 옮깁니다.",
+      "PRODUCTS", "PRICE",
+      "SELECT product_id, price\nFROM products\nWHERE price - 5000 >= 495000;",
+      "SELECT product_id, price\nFROM products\nWHERE price >= 500000;", 810, 32),
+    oracleCase("휴면 계정", "NULL 대체값이 조건을 만족하지 않으므로 직접 비교합니다.",
+      "ACCOUNTS", "LAST_LOGIN",
+      "SELECT account_id\nFROM accounts\nWHERE NVL(last_login, DATE '2099-01-01') < DATE '2020-01-01';",
+      "SELECT account_id\nFROM accounts\nWHERE last_login < DATE '2020-01-01';", 1340, 92),
+    oracleCase("재고 수량", "절댓값 조건을 양쪽 경계를 제외한 범위로 표현합니다.",
+      "STOCK", "QTY_DELTA",
+      "SELECT item_id, qty_delta\nFROM stock\nWHERE ABS(qty_delta) < 5;",
+      "SELECT item_id, qty_delta\nFROM stock\nWHERE qty_delta > -5 AND qty_delta < 5;", 745, 64),
+    oracleCase("고객별 배송", "고객 번호와 출고일 순서의 복합 인덱스를 활용합니다.",
+      "SHIPMENTS", "CUSTOMER_ID,SHIPPED_AT",
+      "SELECT shipment_id\nFROM shipments\nWHERE customer_id + 0 = 871\n  AND shipped_at >= DATE '2026-12-01';",
+      "SELECT shipment_id\nFROM shipments\nWHERE customer_id = 871\n  AND shipped_at >= DATE '2026-12-01';", 2240, 14),
+    oracleCase("오류 로그", "정수 코드의 백 단위 구간을 직접 지정합니다.",
+      "APP_LOGS", "ERROR_CODE",
+      "SELECT log_id, error_code\nFROM app_logs\nWHERE FLOOR(error_code / 100) = 5;",
+      "SELECT log_id, error_code\nFROM app_logs\nWHERE error_code >= 500 AND error_code < 600;", 3420, 210),
+    oracleCase("지점별 매출", "필요한 열만 복합 인덱스에서 읽는 경우를 비교합니다.",
+      "SALES", "STORE_ID,AMOUNT",
+      "SELECT store_id, amount\nFROM sales\nWHERE store_id * 10 = 420;",
+      "SELECT store_id, amount\nFROM sales\nWHERE store_id = 42;", 1870, 8, "INDEX RANGE SCAN", true),
+    oracleCase("상담 상태", "중복된 OR 조건을 IN 목록으로 정리하고 전체 스캔 힌트를 제거합니다.",
+      "TICKETS", "STATUS",
+      "SELECT /*+ FULL(t) */ ticket_id\nFROM tickets t\nWHERE status = 'NEW' OR status = 'OPEN';",
+      "SELECT ticket_id\nFROM tickets t\nWHERE status IN ('NEW', 'OPEN');", 1120, 78)
+  ];
+  function postgresCase(title, tip, table, columns, select, original, improved, cost, indexCost) {
+    const index = "idx_" + table + "_01";
+    const metadata = [
+      "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION",
+      ...columns.split(",").map((column, i) =>
+        ["public", table, 1000000, index, "btree", "VALID", column, i + 1].join("\t"))
+    ].join("\n");
+    const sql = predicate => "SELECT " + select + "\nFROM " + table + "\nWHERE " + predicate + ";";
+    return {
+      dbms: "PostgreSQL", title, tip, table, metadata,
+      before: sql(original), after: sql(improved),
+      beforePlan: "Seq Scan on " + table + "  (cost=0.00.." + cost.toFixed(2) + " rows=100 width=24)\n  Filter: (" + original + ")",
+      afterPlan: "Index Scan using " + index + " on " + table +
+        "  (cost=0.42.." + indexCost.toFixed(2) + " rows=100 width=24)\n  Index Cond: (" + improved + ")"
+    };
+  }
+
+  const postgresExamples = [
+    postgresCase("일별 접속 기록", "timestamp 열의 날짜 캐스팅을 하루 범위로 바꿉니다.",
+      "login_events", "logged_at", "user_id, logged_at",
+      "logged_at::date = DATE '2026-12-01'",
+      "logged_at >= TIMESTAMP '2026-12-01' AND logged_at < TIMESTAMP '2026-12-02'", 22170, 136),
+    postgresCase("분기별 청구", "분기 시작일과 다음 분기 시작일로 시간 범위를 지정합니다.",
+      "invoices", "issued_at", "invoice_id, total",
+      "date_trunc('quarter', issued_at) = TIMESTAMP '2026-10-01'",
+      "issued_at >= TIMESTAMP '2026-10-01' AND issued_at < TIMESTAMP '2027-01-01'", 24800, 3610),
+    postgresCase("기기 식별자", "UUID 열 대신 비교할 문자열을 UUID로 변환합니다.",
+      "devices", "device_id", "device_id, model",
+      "device_id::text = '1d91c8cb-4728-4562-a256-c5d620a4923b'",
+      "device_id = '1d91c8cb-4728-4562-a256-c5d620a4923b'::uuid", 26300, 9),
+    postgresCase("지역별 센서 측정", "지역과 측정 시각 순서의 복합 인덱스를 활용합니다.",
+      "readings", "region_id,measured_at", "sensor_id, temperature",
+      "region_id::text = '17' AND measured_at::date = DATE '2026-05-20'",
+      "region_id = 17 AND measured_at >= TIMESTAMP '2026-05-20' AND measured_at < TIMESTAMP '2026-05-21'", 31500, 64),
+    postgresCase("만료된 세션", "무기한 세션은 비교에서 제외되므로 COALESCE를 제거합니다.",
+      "sessions", "expires_at", "session_id, expires_at",
+      "COALESCE(expires_at, 'infinity'::timestamptz) < TIMESTAMPTZ '2026-01-01 00:00+09'",
+      "expires_at < TIMESTAMPTZ '2026-01-01 00:00+09'", 19810, 145),
+    postgresCase("선택한 게시물", "bigint 키를 문자열로 바꾸지 않고 같은 타입의 배열과 비교합니다.",
+      "posts", "post_id", "post_id, title",
+      "post_id::text IN ('102', '305', '811')",
+      "post_id = ANY (ARRAY[102, 305, 811]::bigint[])", 28440, 16),
+    postgresCase("할인율 구간", "numeric 비율 열에 적용하던 백분율 계산을 비교값으로 옮깁니다.",
+      "promotions", "discount_rate", "promo_id, discount_rate",
+      "discount_rate * 100 >= 75", "discount_rate >= 0.75", 19300, 416),
+    postgresCase("연간 입사자", "입사일에서 연도를 추출하는 대신 날짜 범위를 사용합니다.",
+      "employees", "hired_on", "employee_id, hired_on",
+      "EXTRACT(YEAR FROM hired_on) = 2025",
+      "hired_on >= DATE '2025-01-01' AND hired_on < DATE '2026-01-01'", 22500, 1320),
+    postgresCase("저장 용량", "음수가 아닌 bigint 바이트 수를 MiB 기준값과 직접 비교합니다.",
+      "uploads", "size_bytes", "file_id, size_bytes",
+      "size_bytes / 1048576 >= 500", "size_bytes >= 524288000", 21100, 185),
+    postgresCase("대기 작업", "대기 상태와 우선순위를 복합 인덱스 조건으로 사용합니다.",
+      "jobs", "state,priority", "job_id, priority",
+      "CASE WHEN state = 'queued' THEN priority ELSE 0 END >= 9",
+      "state = 'queued' AND priority >= 9", 24320, 86)
+  ];
+  const examplesByDbms = { Oracle: oracleExamples, PostgreSQL: postgresExamples };
+  const lastExamples = new Map();
+  let example = null;
   const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });
   const format = value => value == null ? "미입력" : number.format(value);
-  let exampleLoaded = false;
   let resultSubtitle = "";
   let running = false;
   let latestReport = "";
@@ -216,10 +322,20 @@
   }
 
   function loadExample() {
+    if (running) return;
+    const dbms = el("dbms").value;
+    const choices = examplesByDbms[dbms].filter(item => item !== lastExamples.get(dbms));
+    example = choices[Math.floor(Math.random() * choices.length)];
+    lastExamples.set(dbms, example);
     for (const field of fields) el(field).value = example[field];
-    exampleLoaded = true;
+    el("owner").value = dbms === "Oracle" ? "DEMO" : "public";
+    el("tableNames").value = example.table;
+    el("metadataScript").value = "";
+    el("copyScript").disabled = true;
+    el("resultTab").disabled = true;
     el("metadataPreview").hidden = true;
     showView("input");
+    showStatus(example.title + " · 가상 실행계획 — " + example.tip);
   }
 
   function render(data) {
@@ -289,14 +405,15 @@
     event.preventDefault();
     if (running) return;
     const input = Object.fromEntries(fields.map(field => [field, el(field).value]));
-    const isExample = exampleLoaded && fields.every(field => input[field] === example[field]);
+    const isExample = example && fields.every(field => input[field] === example[field]);
     running = true;
+    el("example").disabled = true;
     el("submit").disabled = true;
     showStatus("");
     try {
       const data = await (await request("/analyze", input)).json();
       render(data);
-      resultSubtitle = isExample ? "Oracle 예시 · 가상 실행계획" : input.dbms + " · 실행계획 비교";
+      resultSubtitle = isExample ? example.title + " · " + example.dbms + " 가상 실행계획 · " + example.tip : input.dbms + " · 실행계획 비교";
       el("resultTab").disabled = false;
       showView("result");
     } catch (error) {
@@ -304,6 +421,7 @@
       showStatus(error.message, true);
     } finally {
       running = false;
+      el("example").disabled = false;
       el("submit").disabled = false;
     }
   }
@@ -359,7 +477,18 @@
     showStatus("Excel 파일을 생성했습니다.");
   });
   el("analysis").addEventListener("submit", analyze);
-  if (new URLSearchParams(location.search).get("example") === "oracle") {
+  function updateExampleButton() {
+    el("example").textContent = el("dbms").value + " 랜덤 예시";
+  }
+  el("dbms").addEventListener("change", () => {
+    updateExampleButton();
+    showStatus("");
+  });
+  const requested = new URLSearchParams(location.search).get("example");
+  const initialDbms = Object.keys(examplesByDbms).find(name => name.toLowerCase() === requested);
+  if (initialDbms) el("dbms").value = initialDbms;
+  updateExampleButton();
+  if (initialDbms) {
     loadExample();
     el("analysis").requestSubmit();
   }
