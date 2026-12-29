@@ -239,7 +239,7 @@ def format_ms(value):
     return f'{value:.3f} ms' if value is not None else '미입력'
 
 
-def render_dashboard(original, proposed, report, notes):
+def render_dashboard(original, proposed, report, notes, timing):
     summary_tab = views.tab('종합 분석')
     clear(summary_tab)
     summary = ctk.CTkScrollableFrame(summary_tab, fg_color=BG)
@@ -261,8 +261,8 @@ def render_dashboard(original, proposed, report, notes):
         bar = ctk.CTkProgressBar(summary, height=10, progress_color=color)
         bar.pack(fill='x', padx=12, pady=5)
         bar.set((value or 0) / maximum)
-    if dbms.get() == 'PostgreSQL':
-        heading, times, change = analyzer.timing_summary(get(pb), get(pa))
+    if timing:
+        heading, times, change = timing
         label(summary, f'{heading}    {change}', 18, True)
         maximum = max(value or 0 for _, value in times) or 1
         for (side, elapsed), color in zip(times, ('#64748b', '#16a34a')):
@@ -376,8 +376,11 @@ def run():
     report = analyzer.analyze(original, proposed, get(raw), get(pb), get(pa), dbms.get())
     if notes:
         report = '자동 개선 후보\n' + '\n'.join(notes) + '\n\n' + report
-    if dbms.get() == 'PostgreSQL':
-        heading, times, change = analyzer.timing_summary(get(pb), get(pa))
+    timing = analyzer.timing_summary(get(pb), get(pa))
+    heading, times, change = timing
+    if dbms.get() == 'Oracle' and all(value is None for _, value in times):
+        timing = None
+    if timing:
         comparison = ' → '.join(f'{side} {format_ms(value)}' for side, value in times)
         report = f'{heading}\n{comparison} · {change}\n\n{report}'
     case = current_example()
@@ -386,7 +389,7 @@ def run():
         notes.insert(0, tip)
         report = tip + '\n\n' + report
     put(result, report)
-    render_dashboard(original, proposed, report, notes)
+    render_dashboard(original, proposed, report, notes, timing)
     tabs.set('분석 결과')
 
 def export():

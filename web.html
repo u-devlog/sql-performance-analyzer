@@ -183,8 +183,8 @@
       "before": "SELECT order_id, order_date\nFROM orders\nWHERE TO_CHAR(order_date, 'YYYYMMDD') = '20261201';",
       "after": "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= DATE '2026-12-01'\n  AND order_date \u003c DATE '2026-12-02';",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tORDERS\t1000000\tIX_ORDERS_01\tNORMAL\tVALID\tORDER_DATE\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1200 (1) |\n| 1 |   TABLE ACCESS FULL | ORDERS | 100 | 1200 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 30 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | ORDERS | 100 | 30 (1) |\n| 2 |     INDEX RANGE SCAN | IX_ORDERS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1200 (1) |\n| 1 |   TABLE ACCESS FULL | ORDERS | 100 | 1200 (1) |\nExecution Time: 142.836 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 30 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | ORDERS | 100 | 30 (1) |\n| 2 |     INDEX RANGE SCAN | IX_ORDERS_01 | 100 | 3 (1) |\nExecution Time: 3.528 ms (가상)"
     },
     {
       "title": "월별 결제",
@@ -194,8 +194,8 @@
       "before": "SELECT payment_id, amount\nFROM payments\nWHERE TRUNC(paid_at, 'MM') = DATE '2026-11-01';",
       "after": "SELECT payment_id, amount\nFROM payments\nWHERE paid_at >= DATE '2026-11-01'\n  AND paid_at \u003c DATE '2026-12-01';",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tPAYMENTS\t1000000\tIX_PAYMENTS_01\tNORMAL\tVALID\tPAID_AT\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1850 (1) |\n| 1 |   TABLE ACCESS FULL | PAYMENTS | 100 | 1850 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 240 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | PAYMENTS | 100 | 240 (1) |\n| 2 |     INDEX RANGE SCAN | IX_PAYMENTS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1850 (1) |\n| 1 |   TABLE ACCESS FULL | PAYMENTS | 100 | 1850 (1) |\nExecution Time: 218.745 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 240 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | PAYMENTS | 100 | 240 (1) |\n| 2 |     INDEX RANGE SCAN | IX_PAYMENTS_01 | 100 | 3 (1) |\nExecution Time: 36.812 ms (가상)"
     },
     {
       "title": "회원명 검색",
@@ -205,8 +205,8 @@
       "before": "SELECT member_id, member_name\nFROM members\nWHERE SUBSTR(member_name, 1, 2) = '김민';",
       "after": "SELECT member_id, member_name\nFROM members\nWHERE member_name LIKE '김민%';",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tMEMBERS\t1000000\tIX_MEMBERS_01\tNORMAL\tVALID\tMEMBER_NAME\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 930 (1) |\n| 1 |   TABLE ACCESS FULL | MEMBERS | 100 | 930 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 45 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | MEMBERS | 100 | 45 (1) |\n| 2 |     INDEX RANGE SCAN | IX_MEMBERS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 930 (1) |\n| 1 |   TABLE ACCESS FULL | MEMBERS | 100 | 930 (1) |\nExecution Time: 96.314 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 45 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | MEMBERS | 100 | 45 (1) |\n| 2 |     INDEX RANGE SCAN | IX_MEMBERS_01 | 100 | 3 (1) |\nExecution Time: 5.742 ms (가상)"
     },
     {
       "title": "상품 가격",
@@ -216,8 +216,8 @@
       "before": "SELECT product_id, price\nFROM products\nWHERE price - 5000 >= 495000;",
       "after": "SELECT product_id, price\nFROM products\nWHERE price >= 500000;",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tPRODUCTS\t1000000\tIX_PRODUCTS_01\tNORMAL\tVALID\tPRICE\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 810 (1) |\n| 1 |   TABLE ACCESS FULL | PRODUCTS | 100 | 810 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 32 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | PRODUCTS | 100 | 32 (1) |\n| 2 |     INDEX RANGE SCAN | IX_PRODUCTS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 810 (1) |\n| 1 |   TABLE ACCESS FULL | PRODUCTS | 100 | 810 (1) |\nExecution Time: 84.620 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 32 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | PRODUCTS | 100 | 32 (1) |\n| 2 |     INDEX RANGE SCAN | IX_PRODUCTS_01 | 100 | 3 (1) |\nExecution Time: 4.231 ms (가상)"
     },
     {
       "title": "휴면 계정",
@@ -227,8 +227,8 @@
       "before": "SELECT account_id\nFROM accounts\nWHERE NVL(last_login, DATE '2099-01-01') \u003c DATE '2020-01-01';",
       "after": "SELECT account_id\nFROM accounts\nWHERE last_login \u003c DATE '2020-01-01';",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tACCOUNTS\t1000000\tIX_ACCOUNTS_01\tNORMAL\tVALID\tLAST_LOGIN\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1340 (1) |\n| 1 |   TABLE ACCESS FULL | ACCOUNTS | 100 | 1340 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 92 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | ACCOUNTS | 100 | 92 (1) |\n| 2 |     INDEX RANGE SCAN | IX_ACCOUNTS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1340 (1) |\n| 1 |   TABLE ACCESS FULL | ACCOUNTS | 100 | 1340 (1) |\nExecution Time: 156.258 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 92 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | ACCOUNTS | 100 | 92 (1) |\n| 2 |     INDEX RANGE SCAN | IX_ACCOUNTS_01 | 100 | 3 (1) |\nExecution Time: 13.914 ms (가상)"
     },
     {
       "title": "재고 수량",
@@ -238,8 +238,8 @@
       "before": "SELECT item_id, qty_delta\nFROM stock\nWHERE ABS(qty_delta) \u003c 5;",
       "after": "SELECT item_id, qty_delta\nFROM stock\nWHERE qty_delta > -5 AND qty_delta \u003c 5;",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tSTOCK\t1000000\tIX_STOCK_01\tNORMAL\tVALID\tQTY_DELTA\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 745 (1) |\n| 1 |   TABLE ACCESS FULL | STOCK | 100 | 745 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 64 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | STOCK | 100 | 64 (1) |\n| 2 |     INDEX RANGE SCAN | IX_STOCK_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 745 (1) |\n| 1 |   TABLE ACCESS FULL | STOCK | 100 | 745 (1) |\nExecution Time: 78.436 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 64 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | STOCK | 100 | 64 (1) |\n| 2 |     INDEX RANGE SCAN | IX_STOCK_01 | 100 | 3 (1) |\nExecution Time: 8.277 ms (가상)"
     },
     {
       "title": "고객별 배송",
@@ -249,8 +249,8 @@
       "before": "SELECT shipment_id\nFROM shipments\nWHERE customer_id + 0 = 871\n  AND shipped_at >= DATE '2026-12-01';",
       "after": "SELECT shipment_id\nFROM shipments\nWHERE customer_id = 871\n  AND shipped_at >= DATE '2026-12-01';",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tSHIPMENTS\t1000000\tIX_SHIPMENTS_01\tNORMAL\tVALID\tCUSTOMER_ID\t1\nDEMO\tSHIPMENTS\t1000000\tIX_SHIPMENTS_01\tNORMAL\tVALID\tSHIPPED_AT\t2",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 2240 (1) |\n| 1 |   TABLE ACCESS FULL | SHIPMENTS | 100 | 2240 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 14 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | SHIPMENTS | 100 | 14 (1) |\n| 2 |     INDEX RANGE SCAN | IX_SHIPMENTS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 2240 (1) |\n| 1 |   TABLE ACCESS FULL | SHIPMENTS | 100 | 2240 (1) |\nExecution Time: 248.506 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 14 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | SHIPMENTS | 100 | 14 (1) |\n| 2 |     INDEX RANGE SCAN | IX_SHIPMENTS_01 | 100 | 3 (1) |\nExecution Time: 1.925 ms (가상)"
     },
     {
       "title": "오류 로그",
@@ -260,8 +260,8 @@
       "before": "SELECT log_id, error_code\nFROM app_logs\nWHERE FLOOR(error_code / 100) = 5;",
       "after": "SELECT log_id, error_code\nFROM app_logs\nWHERE error_code >= 500 AND error_code \u003c 600;",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tAPP_LOGS\t1000000\tIX_APP_LOGS_01\tNORMAL\tVALID\tERROR_CODE\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 3420 (1) |\n| 1 |   TABLE ACCESS FULL | APP_LOGS | 100 | 3420 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 210 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | APP_LOGS | 100 | 210 (1) |\n| 2 |     INDEX RANGE SCAN | IX_APP_LOGS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 3420 (1) |\n| 1 |   TABLE ACCESS FULL | APP_LOGS | 100 | 3420 (1) |\nExecution Time: 389.672 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 210 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | APP_LOGS | 100 | 210 (1) |\n| 2 |     INDEX RANGE SCAN | IX_APP_LOGS_01 | 100 | 3 (1) |\nExecution Time: 29.184 ms (가상)"
     },
     {
       "title": "지점별 매출",
@@ -271,8 +271,8 @@
       "before": "SELECT store_id, amount\nFROM sales\nWHERE store_id * 10 = 420;",
       "after": "SELECT store_id, amount\nFROM sales\nWHERE store_id = 42;",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tSALES\t1000000\tIX_SALES_01\tNORMAL\tVALID\tSTORE_ID\t1\nDEMO\tSALES\t1000000\tIX_SALES_01\tNORMAL\tVALID\tAMOUNT\t2",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1870 (1) |\n| 1 |   TABLE ACCESS FULL | SALES | 100 | 1870 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 8 (1) |\n| 1 |   INDEX RANGE SCAN | IX_SALES_01 | 100 | 8 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1870 (1) |\n| 1 |   TABLE ACCESS FULL | SALES | 100 | 1870 (1) |\nExecution Time: 191.384 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 8 (1) |\n| 1 |   INDEX RANGE SCAN | IX_SALES_01 | 100 | 8 (1) |\nExecution Time: 0.928 ms (가상)"
     },
     {
       "title": "상담 상태",
@@ -282,8 +282,8 @@
       "before": "SELECT /*+ FULL(t) */ ticket_id\nFROM tickets t\nWHERE status = 'NEW' OR status = 'OPEN';",
       "after": "SELECT ticket_id\nFROM tickets t\nWHERE status IN ('NEW', 'OPEN');",
       "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tTICKETS\t1000000\tIX_TICKETS_01\tNORMAL\tVALID\tSTATUS\t1",
-      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1120 (1) |\n| 1 |   TABLE ACCESS FULL | TICKETS | 100 | 1120 (1) |",
-      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 78 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | TICKETS | 100 | 78 (1) |\n| 2 |     INDEX RANGE SCAN | IX_TICKETS_01 | 100 | 3 (1) |"
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1120 (1) |\n| 1 |   TABLE ACCESS FULL | TICKETS | 100 | 1120 (1) |\nExecution Time: 126.794 ms (가상)",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 78 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | TICKETS | 100 | 78 (1) |\n| 2 |     INDEX RANGE SCAN | IX_TICKETS_01 | 100 | 3 (1) |\nExecution Time: 11.563 ms (가상)"
     }
   ],
   "PostgreSQL": [
@@ -465,10 +465,10 @@
   }
 
   function renderTiming(input) {
-    el("timing").hidden = input.dbms !== "PostgreSQL";
-    if (el("timing").hidden) return "";
     const before = executionTime(input.beforePlan);
     const after = executionTime(input.afterPlan);
+    el("timing").hidden = input.dbms === "Oracle" && before == null && after == null;
+    if (el("timing").hidden) return "";
     const max = Math.max(before || 0, after || 0) || 1;
     const simulated = [input.beforePlan, input.afterPlan].some(plan => plan.includes("ms (가상)"));
     const title = simulated ? "실행 시간 비교 · 가상 예시" : "실행 시간 비교";
