@@ -110,13 +110,34 @@ class Desktop(unittest.TestCase):
         ui.register()
         self.assertIn("IX_ID : ID", ui.get(ui.preview))
 
+    def test_excel_filenames(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def choose_path(**options):
+                return str(Path(tmp) / options["initialfile"])
+
+            for engine in ("Oracle", "PostgreSQL"):
+                ui.dbms.set(engine)
+                ui.load_example()
+                title = ui.current_example()["title"]
+                ui.run()
+                ui.dbms.set("Oracle" if engine == "PostgreSQL" else "PostgreSQL")
+                with patch.object(ui.filedialog, "asksaveasfilename", side_effect=choose_path):
+                    ui.export()
+                    ui.export()
+                paths = list(Path(tmp).glob(engine + "_*.xlsx"))
+                self.assertEqual(len(paths), 2)
+                for path in paths:
+                    self.assertTrue(path.name.startswith(f"{engine}_{title}_"))
+                    self.assertRegex(path.name, r"_\d{8}_\d{6}_\d{3}\.xlsx$")
+
     def test_excel(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "report.xlsx"
             lines = ["분석 결과", "=1+2", "SELECT id FROM orders"]
             ui.put(ui.result, "\n".join(lines))
-            with patch.object(ui.filedialog, "asksaveasfilename", return_value=str(path)):
+            with patch.object(ui.filedialog, "asksaveasfilename", return_value=str(path)) as dialog:
                 ui.export()
+            self.assertTrue(dialog.call_args.kwargs["initialfile"].startswith("Oracle_직접입력_"))
             workbook = load_workbook(path)
             try:
                 cells = [cell for cell in workbook["Analysis"]["A"][1:] if cell.value is not None]
