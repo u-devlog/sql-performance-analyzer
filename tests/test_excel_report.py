@@ -1,11 +1,11 @@
 import unittest
 from io import BytesIO
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from openpyxl import load_workbook
 
 from excel_report import build_report
-from web import AnalyzerHandler
+from web import AnalyzerHandler, export_filename
 
 
 class ExcelReport(unittest.TestCase):
@@ -16,6 +16,8 @@ class ExcelReport(unittest.TestCase):
             before="SELECT 1", after="SELECT 2",
             beforePlan="Seq Scan (cost=0.00..22500.00 rows=100)\nExecution Time: 201.804 ms",
             afterPlan="Index Scan (cost=0.42..1320.00 rows=100)\nExecution Time: 27.349 ms"))
+        self.assertRegex(handler.respond.call_args.kwargs["filename"],
+                         r"^PostgreSQL_연간 입사자_\d{8}_\d{6}_\d{3}\.xlsx$")
         book = load_workbook(BytesIO(handler.respond.call_args.args[2]))
         self.assertEqual(book.sheetnames, ["성능 요약", "SQL 비교", "Analysis"])
         summary = book.active
@@ -27,6 +29,14 @@ class ExcelReport(unittest.TestCase):
         self.assertEqual(book["SQL 비교"]["D4"].value, "SELECT 2")
         self.assertEqual(book["Analysis"]["A3"].data_type, "s")
         book.close()
+
+    def test_export_filename(self):
+        with patch("web._last_export_ms", 0), patch("web.time_ns", return_value=1700000000123000000):
+            first = export_filename("Oracle", "주문/조회")
+            second = export_filename("Oracle", "주문/조회")
+            self.assertRegex(first, r"^Oracle_주문_조회_\d{8}_\d{6}_123\.xlsx$")
+            self.assertEqual(second, first.replace("_123.xlsx", "_124.xlsx"))
+            self.assertTrue(export_filename("PostgreSQL", "").startswith("PostgreSQL_직접입력_"))
 
     def test_missing_and_increased_metrics(self):
         summary = build_report("예시", beforePlan="Cost: 0", afterPlan="Cost: 10").active

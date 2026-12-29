@@ -624,11 +624,14 @@
   });
   action("exportExcel", async () => {
     const response = await request("/export", exportSnapshot);
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+    const filename = encoded ? decodeURIComponent(encoded[1]) : "sql-analysis_" + Date.now() + ".xlsx";
     const url = URL.createObjectURL(await response.blob());
-    const link = Object.assign(document.createElement("a"), {href: url, download: "sql-analysis.xlsx"});
+    const link = Object.assign(document.createElement("a"), {href: url, download: filename});
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showStatus("Excel 파일을 생성했습니다.");
+    showStatus("Excel 다운로드를 요청했습니다. " + filename);
   });
   el("analysis").addEventListener("submit", analyze);
   function updateExampleButton() {

@@ -1,12 +1,15 @@
 """Local browser interface for SQL Performance Analyzer."""
 
 import json
+import re
 import sqlite3
+from datetime import datetime
+from time import time_ns
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 from threading import Lock
 
 from excel_report import build_report
@@ -18,6 +21,20 @@ from local_launch import WEB_PORT, open_desktop_window
 
 HISTORY_PATH = Path(__file__).with_name("history.db")
 DESKTOP_LOCK = Lock()
+EXPORT_LOCK = Lock()
+_last_export_ms = 0
+
+
+def export_filename(dbms, title):
+    global _last_export_ms
+    # Serialize timestamps across browser tabs, including simultaneous requests.
+    with EXPORT_LOCK:
+        stamp = _last_export_ms = max(time_ns() // 1_000_000, _last_export_ms + 1)
+    seconds, millis = divmod(stamp, 1000)
+    date = datetime.fromtimestamp(seconds).strftime("%Y%m%d_%H%M%S")
+    engine = dbms if dbms in ("Oracle", "PostgreSQL") else "SQL"
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", title)[:60].strip(" ._") or "직접입력"
+    return f"{engine}_{name}_{date}_{millis:03d}.xlsx"
 
 
 def history_db():
@@ -52,7 +69,7 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Cache-Control", "no-store")
         if filename:
-            self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+            self.send_header("Content-Disposition", f"attachment; filename*=UTF-8''{quote(filename, safe='')}")
         self.end_headers()
         self.wfile.write(body)
 
@@ -167,7 +184,7 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
         with BytesIO() as buffer:
             workbook.save(buffer)
             self.respond(200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                         buffer.getvalue(), filename="sql-analysis.xlsx")
+                         buffer.getvalue(), filename=export_filename(details["dbms"], details["title"]))
 
     def analyze(self, data):
         before, after, metadata, before_plan, after_plan = text_fields(
