@@ -19,6 +19,44 @@ class Desktop(unittest.TestCase):
         ui.tabs.set("SQL 비교")
         ui.app.update()
 
+    def test_example_catalog(self):
+        catalog = ui.read_examples()
+        self.assertEqual(set(catalog), {"Oracle", "PostgreSQL"})
+        for engine, cases in catalog.items():
+            self.assertEqual(len(cases), 10)
+            self.assertEqual(len({c["before"] for c in cases}), 10)
+            for case in cases:
+                with self.subTest(title=case["title"]):
+                    self.assertEqual(case["dbms"], engine)
+                    report = ui.analyzer.analyze(case["before"], case["after"], case["metadata"],
+                                                 case["beforePlan"], case["afterPlan"], engine)
+                    self.assertIn("Optimizer Cost:", report)
+                    self.assertTrue(ui.analyzer.metadata(case["metadata"], engine))
+
+    def test_random_examples(self):
+        self.addCleanup(ui.last_examples.clear)
+        ui.last_examples.clear()
+        previous = {}
+        with patch.object(ui.random, "choice", side_effect=lambda choices: choices[0]):
+            for engine in ("Oracle", "PostgreSQL") * 2:
+                original = ui.get(ui.before)
+                ui.dbms.set(engine)
+                self.assertEqual(ui.get(ui.before), original)
+                self.assertEqual(ui.example_button.cget("text"), engine + " 랜덤 예시")
+                ui.load_example()
+                case = ui.current_example()
+                self.assertEqual(case["dbms"], engine)
+                self.assertNotEqual(case, previous.get(engine))
+                previous[engine] = case
+                self.assertEqual(ui.names.get(), case["table"])
+                self.assertIn(case["table"].upper(), ui.get(ui.preview))
+                self.assertFalse(ui.get(ui.result))
+                ui.run()
+                self.assertIn(case["tip"], ui.get(ui.result))
+                ui.app.update()
+        ui.put(ui.before, "SELECT 1")
+        self.assertIsNone(ui.current_example())
+
     def test_tabs_and_theme(self):
         for theme in ("Light", "Dark"):
             ui.ctk.set_appearance_mode(theme)

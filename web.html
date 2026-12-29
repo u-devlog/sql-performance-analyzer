@@ -163,133 +163,238 @@
     <div id="historyEntries"></div>
   </section>
 </main>
+<script type="application/json" id="exampleData">
+{
+  "Oracle": [
+    {
+      "title": "일별 주문",
+      "tip": "날짜 변환 대신 다음 날 직전까지 범위를 지정합니다.",
+      "table": "ORDERS",
+      "dbms": "Oracle",
+      "before": "SELECT order_id, order_date\nFROM orders\nWHERE TO_CHAR(order_date, 'YYYYMMDD') = '20261201';",
+      "after": "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= DATE '2026-12-01'\n  AND order_date \u003c DATE '2026-12-02';",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tORDERS\t1000000\tIX_ORDERS_01\tNORMAL\tVALID\tORDER_DATE\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1200 (1) |\n| 1 |   TABLE ACCESS FULL | ORDERS | 100 | 1200 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 30 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | ORDERS | 100 | 30 (1) |\n| 2 |     INDEX RANGE SCAN | IX_ORDERS_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "월별 결제",
+      "tip": "월 시작일과 다음 달 시작일로 결제 범위를 지정합니다.",
+      "table": "PAYMENTS",
+      "dbms": "Oracle",
+      "before": "SELECT payment_id, amount\nFROM payments\nWHERE TRUNC(paid_at, 'MM') = DATE '2026-11-01';",
+      "after": "SELECT payment_id, amount\nFROM payments\nWHERE paid_at >= DATE '2026-11-01'\n  AND paid_at \u003c DATE '2026-12-01';",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tPAYMENTS\t1000000\tIX_PAYMENTS_01\tNORMAL\tVALID\tPAID_AT\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1850 (1) |\n| 1 |   TABLE ACCESS FULL | PAYMENTS | 100 | 1850 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 240 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | PAYMENTS | 100 | 240 (1) |\n| 2 |     INDEX RANGE SCAN | IX_PAYMENTS_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "회원명 검색",
+      "tip": "첫 두 글자의 일치 조건을 접두어 검색으로 바꿉니다.",
+      "table": "MEMBERS",
+      "dbms": "Oracle",
+      "before": "SELECT member_id, member_name\nFROM members\nWHERE SUBSTR(member_name, 1, 2) = '김민';",
+      "after": "SELECT member_id, member_name\nFROM members\nWHERE member_name LIKE '김민%';",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tMEMBERS\t1000000\tIX_MEMBERS_01\tNORMAL\tVALID\tMEMBER_NAME\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 930 (1) |\n| 1 |   TABLE ACCESS FULL | MEMBERS | 100 | 930 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 45 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | MEMBERS | 100 | 45 (1) |\n| 2 |     INDEX RANGE SCAN | IX_MEMBERS_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "상품 가격",
+      "tip": "원 단위 정수 가격에서 할인액을 비교값 쪽으로 옮깁니다.",
+      "table": "PRODUCTS",
+      "dbms": "Oracle",
+      "before": "SELECT product_id, price\nFROM products\nWHERE price - 5000 >= 495000;",
+      "after": "SELECT product_id, price\nFROM products\nWHERE price >= 500000;",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tPRODUCTS\t1000000\tIX_PRODUCTS_01\tNORMAL\tVALID\tPRICE\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 810 (1) |\n| 1 |   TABLE ACCESS FULL | PRODUCTS | 100 | 810 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 32 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | PRODUCTS | 100 | 32 (1) |\n| 2 |     INDEX RANGE SCAN | IX_PRODUCTS_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "휴면 계정",
+      "tip": "NULL 대체값이 조건을 만족하지 않으므로 직접 비교합니다.",
+      "table": "ACCOUNTS",
+      "dbms": "Oracle",
+      "before": "SELECT account_id\nFROM accounts\nWHERE NVL(last_login, DATE '2099-01-01') \u003c DATE '2020-01-01';",
+      "after": "SELECT account_id\nFROM accounts\nWHERE last_login \u003c DATE '2020-01-01';",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tACCOUNTS\t1000000\tIX_ACCOUNTS_01\tNORMAL\tVALID\tLAST_LOGIN\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1340 (1) |\n| 1 |   TABLE ACCESS FULL | ACCOUNTS | 100 | 1340 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 92 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | ACCOUNTS | 100 | 92 (1) |\n| 2 |     INDEX RANGE SCAN | IX_ACCOUNTS_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "재고 수량",
+      "tip": "절댓값 조건을 양쪽 경계를 제외한 범위로 표현합니다.",
+      "table": "STOCK",
+      "dbms": "Oracle",
+      "before": "SELECT item_id, qty_delta\nFROM stock\nWHERE ABS(qty_delta) \u003c 5;",
+      "after": "SELECT item_id, qty_delta\nFROM stock\nWHERE qty_delta > -5 AND qty_delta \u003c 5;",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tSTOCK\t1000000\tIX_STOCK_01\tNORMAL\tVALID\tQTY_DELTA\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 745 (1) |\n| 1 |   TABLE ACCESS FULL | STOCK | 100 | 745 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 64 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | STOCK | 100 | 64 (1) |\n| 2 |     INDEX RANGE SCAN | IX_STOCK_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "고객별 배송",
+      "tip": "고객 번호와 출고일 순서의 복합 인덱스를 활용합니다.",
+      "table": "SHIPMENTS",
+      "dbms": "Oracle",
+      "before": "SELECT shipment_id\nFROM shipments\nWHERE customer_id + 0 = 871\n  AND shipped_at >= DATE '2026-12-01';",
+      "after": "SELECT shipment_id\nFROM shipments\nWHERE customer_id = 871\n  AND shipped_at >= DATE '2026-12-01';",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tSHIPMENTS\t1000000\tIX_SHIPMENTS_01\tNORMAL\tVALID\tCUSTOMER_ID\t1\nDEMO\tSHIPMENTS\t1000000\tIX_SHIPMENTS_01\tNORMAL\tVALID\tSHIPPED_AT\t2",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 2240 (1) |\n| 1 |   TABLE ACCESS FULL | SHIPMENTS | 100 | 2240 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 14 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | SHIPMENTS | 100 | 14 (1) |\n| 2 |     INDEX RANGE SCAN | IX_SHIPMENTS_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "오류 로그",
+      "tip": "정수 코드의 백 단위 구간을 직접 지정합니다.",
+      "table": "APP_LOGS",
+      "dbms": "Oracle",
+      "before": "SELECT log_id, error_code\nFROM app_logs\nWHERE FLOOR(error_code / 100) = 5;",
+      "after": "SELECT log_id, error_code\nFROM app_logs\nWHERE error_code >= 500 AND error_code \u003c 600;",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tAPP_LOGS\t1000000\tIX_APP_LOGS_01\tNORMAL\tVALID\tERROR_CODE\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 3420 (1) |\n| 1 |   TABLE ACCESS FULL | APP_LOGS | 100 | 3420 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 210 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | APP_LOGS | 100 | 210 (1) |\n| 2 |     INDEX RANGE SCAN | IX_APP_LOGS_01 | 100 | 3 (1) |"
+    },
+    {
+      "title": "지점별 매출",
+      "tip": "필요한 열만 복합 인덱스에서 읽는 경우를 비교합니다.",
+      "table": "SALES",
+      "dbms": "Oracle",
+      "before": "SELECT store_id, amount\nFROM sales\nWHERE store_id * 10 = 420;",
+      "after": "SELECT store_id, amount\nFROM sales\nWHERE store_id = 42;",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tSALES\t1000000\tIX_SALES_01\tNORMAL\tVALID\tSTORE_ID\t1\nDEMO\tSALES\t1000000\tIX_SALES_01\tNORMAL\tVALID\tAMOUNT\t2",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1870 (1) |\n| 1 |   TABLE ACCESS FULL | SALES | 100 | 1870 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 8 (1) |\n| 1 |   INDEX RANGE SCAN | IX_SALES_01 | 100 | 8 (1) |"
+    },
+    {
+      "title": "상담 상태",
+      "tip": "중복된 OR 조건을 IN 목록으로 정리하고 전체 스캔 힌트를 제거합니다.",
+      "table": "TICKETS",
+      "dbms": "Oracle",
+      "before": "SELECT /*+ FULL(t) */ ticket_id\nFROM tickets t\nWHERE status = 'NEW' OR status = 'OPEN';",
+      "after": "SELECT ticket_id\nFROM tickets t\nWHERE status IN ('NEW', 'OPEN');",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\nDEMO\tTICKETS\t1000000\tIX_TICKETS_01\tNORMAL\tVALID\tSTATUS\t1",
+      "beforePlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 1120 (1) |\n| 1 |   TABLE ACCESS FULL | TICKETS | 100 | 1120 (1) |",
+      "afterPlan": "| Id | Operation | Name | Rows | Cost (%CPU) |\n| 0 | SELECT STATEMENT | | 100 | 78 (1) |\n| 1 |   TABLE ACCESS BY INDEX ROWID | TICKETS | 100 | 78 (1) |\n| 2 |     INDEX RANGE SCAN | IX_TICKETS_01 | 100 | 3 (1) |"
+    }
+  ],
+  "PostgreSQL": [
+    {
+      "dbms": "PostgreSQL",
+      "title": "일별 접속 기록",
+      "tip": "timestamp 열의 날짜 캐스팅을 하루 범위로 바꿉니다.",
+      "table": "login_events",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tlogin_events\t1000000\tidx_login_events_01\tbtree\tVALID\tlogged_at\t1",
+      "before": "SELECT user_id, logged_at\nFROM login_events\nWHERE logged_at::date = DATE '2026-12-01';",
+      "after": "SELECT user_id, logged_at\nFROM login_events\nWHERE logged_at >= TIMESTAMP '2026-12-01' AND logged_at \u003c TIMESTAMP '2026-12-02';",
+      "beforePlan": "Seq Scan on login_events  (cost=0.00..22170.00 rows=100 width=24)\n  Filter: (logged_at::date = DATE '2026-12-01')",
+      "afterPlan": "Index Scan using idx_login_events_01 on login_events  (cost=0.42..136.00 rows=100 width=24)\n  Index Cond: (logged_at >= TIMESTAMP '2026-12-01' AND logged_at \u003c TIMESTAMP '2026-12-02')"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "분기별 청구",
+      "tip": "분기 시작일과 다음 분기 시작일로 시간 범위를 지정합니다.",
+      "table": "invoices",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tinvoices\t1000000\tidx_invoices_01\tbtree\tVALID\tissued_at\t1",
+      "before": "SELECT invoice_id, total\nFROM invoices\nWHERE date_trunc('quarter', issued_at) = TIMESTAMP '2026-10-01';",
+      "after": "SELECT invoice_id, total\nFROM invoices\nWHERE issued_at >= TIMESTAMP '2026-10-01' AND issued_at \u003c TIMESTAMP '2027-01-01';",
+      "beforePlan": "Seq Scan on invoices  (cost=0.00..24800.00 rows=100 width=24)\n  Filter: (date_trunc('quarter', issued_at) = TIMESTAMP '2026-10-01')",
+      "afterPlan": "Index Scan using idx_invoices_01 on invoices  (cost=0.42..3610.00 rows=100 width=24)\n  Index Cond: (issued_at >= TIMESTAMP '2026-10-01' AND issued_at \u003c TIMESTAMP '2027-01-01')"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "기기 식별자",
+      "tip": "UUID 열 대신 비교할 문자열을 UUID로 변환합니다.",
+      "table": "devices",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tdevices\t1000000\tidx_devices_01\tbtree\tVALID\tdevice_id\t1",
+      "before": "SELECT device_id, model\nFROM devices\nWHERE device_id::text = '1d91c8cb-4728-4562-a256-c5d620a4923b';",
+      "after": "SELECT device_id, model\nFROM devices\nWHERE device_id = '1d91c8cb-4728-4562-a256-c5d620a4923b'::uuid;",
+      "beforePlan": "Seq Scan on devices  (cost=0.00..26300.00 rows=100 width=24)\n  Filter: (device_id::text = '1d91c8cb-4728-4562-a256-c5d620a4923b')",
+      "afterPlan": "Index Scan using idx_devices_01 on devices  (cost=0.42..9.00 rows=100 width=24)\n  Index Cond: (device_id = '1d91c8cb-4728-4562-a256-c5d620a4923b'::uuid)"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "지역별 센서 측정",
+      "tip": "지역과 측정 시각 순서의 복합 인덱스를 활용합니다.",
+      "table": "readings",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\treadings\t1000000\tidx_readings_01\tbtree\tVALID\tregion_id\t1\npublic\treadings\t1000000\tidx_readings_01\tbtree\tVALID\tmeasured_at\t2",
+      "before": "SELECT sensor_id, temperature\nFROM readings\nWHERE region_id::text = '17' AND measured_at::date = DATE '2026-05-20';",
+      "after": "SELECT sensor_id, temperature\nFROM readings\nWHERE region_id = 17 AND measured_at >= TIMESTAMP '2026-05-20' AND measured_at \u003c TIMESTAMP '2026-05-21';",
+      "beforePlan": "Seq Scan on readings  (cost=0.00..31500.00 rows=100 width=24)\n  Filter: (region_id::text = '17' AND measured_at::date = DATE '2026-05-20')",
+      "afterPlan": "Index Scan using idx_readings_01 on readings  (cost=0.42..64.00 rows=100 width=24)\n  Index Cond: (region_id = 17 AND measured_at >= TIMESTAMP '2026-05-20' AND measured_at \u003c TIMESTAMP '2026-05-21')"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "만료된 세션",
+      "tip": "무기한 세션은 비교에서 제외되므로 COALESCE를 제거합니다.",
+      "table": "sessions",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tsessions\t1000000\tidx_sessions_01\tbtree\tVALID\texpires_at\t1",
+      "before": "SELECT session_id, expires_at\nFROM sessions\nWHERE COALESCE(expires_at, 'infinity'::timestamptz) \u003c TIMESTAMPTZ '2026-01-01 00:00+09';",
+      "after": "SELECT session_id, expires_at\nFROM sessions\nWHERE expires_at \u003c TIMESTAMPTZ '2026-01-01 00:00+09';",
+      "beforePlan": "Seq Scan on sessions  (cost=0.00..19810.00 rows=100 width=24)\n  Filter: (COALESCE(expires_at, 'infinity'::timestamptz) \u003c TIMESTAMPTZ '2026-01-01 00:00+09')",
+      "afterPlan": "Index Scan using idx_sessions_01 on sessions  (cost=0.42..145.00 rows=100 width=24)\n  Index Cond: (expires_at \u003c TIMESTAMPTZ '2026-01-01 00:00+09')"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "선택한 게시물",
+      "tip": "bigint 키를 문자열로 바꾸지 않고 같은 타입의 배열과 비교합니다.",
+      "table": "posts",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tposts\t1000000\tidx_posts_01\tbtree\tVALID\tpost_id\t1",
+      "before": "SELECT post_id, title\nFROM posts\nWHERE post_id::text IN ('102', '305', '811');",
+      "after": "SELECT post_id, title\nFROM posts\nWHERE post_id = ANY (ARRAY[102, 305, 811]::bigint[]);",
+      "beforePlan": "Seq Scan on posts  (cost=0.00..28440.00 rows=100 width=24)\n  Filter: (post_id::text IN ('102', '305', '811'))",
+      "afterPlan": "Index Scan using idx_posts_01 on posts  (cost=0.42..16.00 rows=100 width=24)\n  Index Cond: (post_id = ANY (ARRAY[102, 305, 811]::bigint[]))"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "할인율 구간",
+      "tip": "numeric 비율 열에 적용하던 백분율 계산을 비교값으로 옮깁니다.",
+      "table": "promotions",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tpromotions\t1000000\tidx_promotions_01\tbtree\tVALID\tdiscount_rate\t1",
+      "before": "SELECT promo_id, discount_rate\nFROM promotions\nWHERE discount_rate * 100 >= 75;",
+      "after": "SELECT promo_id, discount_rate\nFROM promotions\nWHERE discount_rate >= 0.75;",
+      "beforePlan": "Seq Scan on promotions  (cost=0.00..19300.00 rows=100 width=24)\n  Filter: (discount_rate * 100 >= 75)",
+      "afterPlan": "Index Scan using idx_promotions_01 on promotions  (cost=0.42..416.00 rows=100 width=24)\n  Index Cond: (discount_rate >= 0.75)"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "연간 입사자",
+      "tip": "입사일에서 연도를 추출하는 대신 날짜 범위를 사용합니다.",
+      "table": "employees",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\temployees\t1000000\tidx_employees_01\tbtree\tVALID\thired_on\t1",
+      "before": "SELECT employee_id, hired_on\nFROM employees\nWHERE EXTRACT(YEAR FROM hired_on) = 2025;",
+      "after": "SELECT employee_id, hired_on\nFROM employees\nWHERE hired_on >= DATE '2025-01-01' AND hired_on \u003c DATE '2026-01-01';",
+      "beforePlan": "Seq Scan on employees  (cost=0.00..22500.00 rows=100 width=24)\n  Filter: (EXTRACT(YEAR FROM hired_on) = 2025)",
+      "afterPlan": "Index Scan using idx_employees_01 on employees  (cost=0.42..1320.00 rows=100 width=24)\n  Index Cond: (hired_on >= DATE '2025-01-01' AND hired_on \u003c DATE '2026-01-01')"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "저장 용량",
+      "tip": "음수가 아닌 bigint 바이트 수를 MiB 기준값과 직접 비교합니다.",
+      "table": "uploads",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tuploads\t1000000\tidx_uploads_01\tbtree\tVALID\tsize_bytes\t1",
+      "before": "SELECT file_id, size_bytes\nFROM uploads\nWHERE size_bytes / 1048576 >= 500;",
+      "after": "SELECT file_id, size_bytes\nFROM uploads\nWHERE size_bytes >= 524288000;",
+      "beforePlan": "Seq Scan on uploads  (cost=0.00..21100.00 rows=100 width=24)\n  Filter: (size_bytes / 1048576 >= 500)",
+      "afterPlan": "Index Scan using idx_uploads_01 on uploads  (cost=0.42..185.00 rows=100 width=24)\n  Index Cond: (size_bytes >= 524288000)"
+    },
+    {
+      "dbms": "PostgreSQL",
+      "title": "대기 작업",
+      "tip": "대기 상태와 우선순위를 복합 인덱스 조건으로 사용합니다.",
+      "table": "jobs",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\npublic\tjobs\t1000000\tidx_jobs_01\tbtree\tVALID\tstate\t1\npublic\tjobs\t1000000\tidx_jobs_01\tbtree\tVALID\tpriority\t2",
+      "before": "SELECT job_id, priority\nFROM jobs\nWHERE CASE WHEN state = 'queued' THEN priority ELSE 0 END >= 9;",
+      "after": "SELECT job_id, priority\nFROM jobs\nWHERE state = 'queued' AND priority >= 9;",
+      "beforePlan": "Seq Scan on jobs  (cost=0.00..24320.00 rows=100 width=24)\n  Filter: (CASE WHEN state = 'queued' THEN priority ELSE 0 END >= 9)",
+      "afterPlan": "Index Scan using idx_jobs_01 on jobs  (cost=0.42..86.00 rows=100 width=24)\n  Index Cond: (state = 'queued' AND priority >= 9)"
+    }
+  ]
+}
+</script>
 <script>
   const el = id => document.getElementById(id);
   const fields = ["dbms", "before", "after", "metadata", "beforePlan", "afterPlan"];
-  // Each case assumes the listed index already exists. Costs are illustrative.
-  function oracleCase(title, tip, table, columns, before, after, oldCost, newCost,
-                      scan = "INDEX RANGE SCAN", covering = false) {
-    const index = "IX_" + table + "_01";
-    const metadata = [
-      "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION",
-      ...columns.split(",").map((column, i) =>
-        ["DEMO", table, 1000000, index, "NORMAL", "VALID", column, i + 1].join("\t"))
-    ].join("\n");
-    const plan = (cost, operations) => [
-      "| Id | Operation | Name | Rows | Cost (%CPU) |",
-      "| 0 | SELECT STATEMENT | | 100 | " + cost + " (1) |",
-      ...operations.map(([op, name, value], i) =>
-        "| " + (i + 1) + " | " + "  ".repeat(i + 1) + op + " | " + name + " | 100 | " + value + " (1) |")
-    ].join("\n");
-    const access = covering ? [] : [["TABLE ACCESS BY INDEX ROWID", table, newCost]];
-    access.push([scan, index, covering ? newCost : 3]);
-    return {
-      title, tip, table, dbms: "Oracle", before, after, metadata,
-      beforePlan: plan(oldCost, [["TABLE ACCESS FULL", table, oldCost]]),
-      afterPlan: plan(newCost, access)
-    };
-  }
-
-  const oracleExamples = [
-    oracleCase("일별 주문", "날짜 변환 대신 다음 날 직전까지 범위를 지정합니다.",
-      "ORDERS", "ORDER_DATE",
-      "SELECT order_id, order_date\nFROM orders\nWHERE TO_CHAR(order_date, 'YYYYMMDD') = '20261201';",
-      "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= DATE '2026-12-01'\n  AND order_date < DATE '2026-12-02';", 1200, 30),
-    oracleCase("월별 결제", "월 시작일과 다음 달 시작일로 결제 범위를 지정합니다.",
-      "PAYMENTS", "PAID_AT",
-      "SELECT payment_id, amount\nFROM payments\nWHERE TRUNC(paid_at, 'MM') = DATE '2026-11-01';",
-      "SELECT payment_id, amount\nFROM payments\nWHERE paid_at >= DATE '2026-11-01'\n  AND paid_at < DATE '2026-12-01';", 1850, 240),
-    oracleCase("회원명 검색", "첫 두 글자의 일치 조건을 접두어 검색으로 바꿉니다.",
-      "MEMBERS", "MEMBER_NAME",
-      "SELECT member_id, member_name\nFROM members\nWHERE SUBSTR(member_name, 1, 2) = '김민';",
-      "SELECT member_id, member_name\nFROM members\nWHERE member_name LIKE '김민%';", 930, 45),
-    oracleCase("상품 가격", "원 단위 정수 가격에서 할인액을 비교값 쪽으로 옮깁니다.",
-      "PRODUCTS", "PRICE",
-      "SELECT product_id, price\nFROM products\nWHERE price - 5000 >= 495000;",
-      "SELECT product_id, price\nFROM products\nWHERE price >= 500000;", 810, 32),
-    oracleCase("휴면 계정", "NULL 대체값이 조건을 만족하지 않으므로 직접 비교합니다.",
-      "ACCOUNTS", "LAST_LOGIN",
-      "SELECT account_id\nFROM accounts\nWHERE NVL(last_login, DATE '2099-01-01') < DATE '2020-01-01';",
-      "SELECT account_id\nFROM accounts\nWHERE last_login < DATE '2020-01-01';", 1340, 92),
-    oracleCase("재고 수량", "절댓값 조건을 양쪽 경계를 제외한 범위로 표현합니다.",
-      "STOCK", "QTY_DELTA",
-      "SELECT item_id, qty_delta\nFROM stock\nWHERE ABS(qty_delta) < 5;",
-      "SELECT item_id, qty_delta\nFROM stock\nWHERE qty_delta > -5 AND qty_delta < 5;", 745, 64),
-    oracleCase("고객별 배송", "고객 번호와 출고일 순서의 복합 인덱스를 활용합니다.",
-      "SHIPMENTS", "CUSTOMER_ID,SHIPPED_AT",
-      "SELECT shipment_id\nFROM shipments\nWHERE customer_id + 0 = 871\n  AND shipped_at >= DATE '2026-12-01';",
-      "SELECT shipment_id\nFROM shipments\nWHERE customer_id = 871\n  AND shipped_at >= DATE '2026-12-01';", 2240, 14),
-    oracleCase("오류 로그", "정수 코드의 백 단위 구간을 직접 지정합니다.",
-      "APP_LOGS", "ERROR_CODE",
-      "SELECT log_id, error_code\nFROM app_logs\nWHERE FLOOR(error_code / 100) = 5;",
-      "SELECT log_id, error_code\nFROM app_logs\nWHERE error_code >= 500 AND error_code < 600;", 3420, 210),
-    oracleCase("지점별 매출", "필요한 열만 복합 인덱스에서 읽는 경우를 비교합니다.",
-      "SALES", "STORE_ID,AMOUNT",
-      "SELECT store_id, amount\nFROM sales\nWHERE store_id * 10 = 420;",
-      "SELECT store_id, amount\nFROM sales\nWHERE store_id = 42;", 1870, 8, "INDEX RANGE SCAN", true),
-    oracleCase("상담 상태", "중복된 OR 조건을 IN 목록으로 정리하고 전체 스캔 힌트를 제거합니다.",
-      "TICKETS", "STATUS",
-      "SELECT /*+ FULL(t) */ ticket_id\nFROM tickets t\nWHERE status = 'NEW' OR status = 'OPEN';",
-      "SELECT ticket_id\nFROM tickets t\nWHERE status IN ('NEW', 'OPEN');", 1120, 78)
-  ];
-  function postgresCase(title, tip, table, columns, select, original, improved, cost, indexCost) {
-    const index = "idx_" + table + "_01";
-    const metadata = [
-      "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION",
-      ...columns.split(",").map((column, i) =>
-        ["public", table, 1000000, index, "btree", "VALID", column, i + 1].join("\t"))
-    ].join("\n");
-    const sql = predicate => "SELECT " + select + "\nFROM " + table + "\nWHERE " + predicate + ";";
-    return {
-      dbms: "PostgreSQL", title, tip, table, metadata,
-      before: sql(original), after: sql(improved),
-      beforePlan: "Seq Scan on " + table + "  (cost=0.00.." + cost.toFixed(2) + " rows=100 width=24)\n  Filter: (" + original + ")",
-      afterPlan: "Index Scan using " + index + " on " + table +
-        "  (cost=0.42.." + indexCost.toFixed(2) + " rows=100 width=24)\n  Index Cond: (" + improved + ")"
-    };
-  }
-
-  const postgresExamples = [
-    postgresCase("일별 접속 기록", "timestamp 열의 날짜 캐스팅을 하루 범위로 바꿉니다.",
-      "login_events", "logged_at", "user_id, logged_at",
-      "logged_at::date = DATE '2026-12-01'",
-      "logged_at >= TIMESTAMP '2026-12-01' AND logged_at < TIMESTAMP '2026-12-02'", 22170, 136),
-    postgresCase("분기별 청구", "분기 시작일과 다음 분기 시작일로 시간 범위를 지정합니다.",
-      "invoices", "issued_at", "invoice_id, total",
-      "date_trunc('quarter', issued_at) = TIMESTAMP '2026-10-01'",
-      "issued_at >= TIMESTAMP '2026-10-01' AND issued_at < TIMESTAMP '2027-01-01'", 24800, 3610),
-    postgresCase("기기 식별자", "UUID 열 대신 비교할 문자열을 UUID로 변환합니다.",
-      "devices", "device_id", "device_id, model",
-      "device_id::text = '1d91c8cb-4728-4562-a256-c5d620a4923b'",
-      "device_id = '1d91c8cb-4728-4562-a256-c5d620a4923b'::uuid", 26300, 9),
-    postgresCase("지역별 센서 측정", "지역과 측정 시각 순서의 복합 인덱스를 활용합니다.",
-      "readings", "region_id,measured_at", "sensor_id, temperature",
-      "region_id::text = '17' AND measured_at::date = DATE '2026-05-20'",
-      "region_id = 17 AND measured_at >= TIMESTAMP '2026-05-20' AND measured_at < TIMESTAMP '2026-05-21'", 31500, 64),
-    postgresCase("만료된 세션", "무기한 세션은 비교에서 제외되므로 COALESCE를 제거합니다.",
-      "sessions", "expires_at", "session_id, expires_at",
-      "COALESCE(expires_at, 'infinity'::timestamptz) < TIMESTAMPTZ '2026-01-01 00:00+09'",
-      "expires_at < TIMESTAMPTZ '2026-01-01 00:00+09'", 19810, 145),
-    postgresCase("선택한 게시물", "bigint 키를 문자열로 바꾸지 않고 같은 타입의 배열과 비교합니다.",
-      "posts", "post_id", "post_id, title",
-      "post_id::text IN ('102', '305', '811')",
-      "post_id = ANY (ARRAY[102, 305, 811]::bigint[])", 28440, 16),
-    postgresCase("할인율 구간", "numeric 비율 열에 적용하던 백분율 계산을 비교값으로 옮깁니다.",
-      "promotions", "discount_rate", "promo_id, discount_rate",
-      "discount_rate * 100 >= 75", "discount_rate >= 0.75", 19300, 416),
-    postgresCase("연간 입사자", "입사일에서 연도를 추출하는 대신 날짜 범위를 사용합니다.",
-      "employees", "hired_on", "employee_id, hired_on",
-      "EXTRACT(YEAR FROM hired_on) = 2025",
-      "hired_on >= DATE '2025-01-01' AND hired_on < DATE '2026-01-01'", 22500, 1320),
-    postgresCase("저장 용량", "음수가 아닌 bigint 바이트 수를 MiB 기준값과 직접 비교합니다.",
-      "uploads", "size_bytes", "file_id, size_bytes",
-      "size_bytes / 1048576 >= 500", "size_bytes >= 524288000", 21100, 185),
-    postgresCase("대기 작업", "대기 상태와 우선순위를 복합 인덱스 조건으로 사용합니다.",
-      "jobs", "state,priority", "job_id, priority",
-      "CASE WHEN state = 'queued' THEN priority ELSE 0 END >= 9",
-      "state = 'queued' AND priority >= 9", 24320, 86)
-  ];
-  const examplesByDbms = { Oracle: oracleExamples, PostgreSQL: postgresExamples };
+  const examplesByDbms = JSON.parse(el("exampleData").textContent);
   const lastExamples = new Map();
   let example = null;
   const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 2 });

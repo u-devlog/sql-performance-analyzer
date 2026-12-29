@@ -13,6 +13,16 @@ py -m pip install -r requirements.txt
 py main.py
 ```
 
+## 데스크톱에서 랜덤 예시 사용하기
+
+1. 상단 **DBMS**에서 Oracle 또는 PostgreSQL을 선택합니다. DBMS만 바꾸면 현재 입력은 유지됩니다.
+2. **SQL 비교** 또는 **분석 결과** 탭에서 **Oracle 랜덤 예시** 또는 **PostgreSQL 랜덤 예시**를 누릅니다. 현재 SQL과 실행계획, 메타데이터가 예시로 교체되고 이전 분석 결과가 초기화됩니다. 보관할 결과가 있다면 먼저 이력에 저장하세요.
+3. **SQL 비교**에서 원본과 개선안, 튜닝 설명을 확인하고 **분석 시작**을 누릅니다. 보고서에는 예시의 가상 실행계획과 Cost 비교가 표시됩니다.
+
+![데스크톱 PostgreSQL 랜덤 예시](screenshots/desktop-random.png)
+
+웹과 같은 예시 20개(Oracle 10개, PostgreSQL 10개)를 사용합니다. 앱이 열려 있는 동안 DBMS별로 직전 예시를 제외합니다. 웹 서버나 DB 연결 없이 사용할 수 있으며, 예시가 담긴 `web.html`을 `main.py`와 같은 폴더에 두세요.
+
 ## 웹 버전
 
 PowerShell에서 `py web.py`를 실행하고 [로컬 웹 화면](http://127.0.0.1:8765/)을 엽니다. 브라우저에서도 데스크톱과 같은 분석 엔진을 사용합니다.
@@ -59,7 +69,7 @@ PowerShell에서 `py web.py`를 실행하고 [로컬 웹 화면](http://127.0.0.
 
 ## 자동 테스트 결과
 
-[GitHub Actions 실행 #5](https://github.com/u-devlog/sql-performance-analyzer/actions/runs/52209464547)에서 Windows와 Python 3.13으로 테스트 27건을 실행해 모두 통과했습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
+Windows와 Python 3.13에서 아래 29건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
 
 | 테스트 영역 | 확인한 내용 | 통과 / 전체 |
 | --- | --- | ---: |
@@ -68,8 +78,9 @@ PowerShell에서 `py web.py`를 실행하고 [로컬 웹 화면](http://127.0.0.
 | SQL 변환 및 경고 | 윤일, 연말, 잘못된 날짜, `COUNT(*)`와 `SELECT *` 경고 구분 | 5 / 5 |
 | 실행계획 | Oracle 표 형식, PostgreSQL 텍스트·JSON, Cost 감소율과 0 처리 | 5 / 5 |
 | 데스크톱 화면 | 탭과 테마 전환, Oracle 자동 분석, PostgreSQL 비교, 메타데이터 등록 | 4 / 4 |
+| 데스크톱 랜덤 예시 | 예시 20개 분석 및 메타데이터 확인, DBMS 전환과 직전 예시 중복 방지 | 2 / 2 |
 | 파일 및 이력 | Excel 내용 검증, SQLite 이력 저장·조회, 빈 보고서 저장 방지 | 3 / 3 |
-| **합계** | | **27 / 27** |
+| **합계** | | **29 / 29** |
 
 샘플 SQL과 실행계획을 사용했습니다. 실제 DB에서의 성능 개선과 쿼리 결과 동일성, 웹 화면은 검증 범위에 포함되지 않습니다.
 

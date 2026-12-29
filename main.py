@@ -2,6 +2,8 @@ import customtkinter as ctk
 from tkinter import messagebox, filedialog
 import analyzer
 import difflib
+import json
+import random
 import re
 import tkinter as tk
 from tkinter import ttk
@@ -172,8 +174,10 @@ def guard(fn):
 sql_tab = tabs.tab('SQL 비교')
 sql_actions = row(sql_tab)
 sql_actions.pack(side='bottom', fill='x', padx=6, pady=(12, 0))
-ctk.CTkLabel(sql_actions, text='TO-BE SQL을 비워 두면 개선안을 자동으로 제안합니다.',
-             text_color=MUTED, font=(FONT, 13)).pack(side='left')
+default_hint = 'TO-BE SQL을 비워 두면 개선안을 자동으로 제안합니다.'
+sql_hint = ctk.CTkLabel(sql_actions, text=default_hint, wraplength=510, justify='left',
+                        text_color=MUTED, font=(FONT, 13))
+sql_hint.pack(side='left')
 sql_body = row(sql_tab)
 sql_body.pack(fill='both', expand=True)
 before = textbox(sql_body, 'AS-IS SQL', '필수')
@@ -308,6 +312,46 @@ def render_dashboard(original, proposed, report, notes):
     button(summary, text='개선 SQL 복사', command=lambda: (app.clipboard_clear(), app.clipboard_append(proposed))).pack(anchor='w', padx=12, pady=8)
     views.set('종합 분석')
 
+# The embedded JSON keeps both clients on the same offline example catalog.
+def read_examples():
+    html = Path(__file__).with_name('web.html').read_text(encoding='utf8')
+    match = re.search(r'<script[^>]*id="exampleData"[^>]*>(.*?)</script>', html, re.S)
+    if not match:
+        raise ValueError('예시 데이터를 찾을 수 없습니다.')
+    return json.loads(match[1])
+
+
+last_examples = {}
+example_boxes = {'before': before, 'after': after, 'metadata': raw, 'beforePlan': pb, 'afterPlan': pa}
+
+
+def current_example():
+    case = last_examples.get(dbms.get())
+    if case and all(get(box) == case[key] for key, box in example_boxes.items()):
+        return case
+    return None
+
+
+def load_example():
+    engine = dbms.get()
+    cases = read_examples()[engine]
+    case = random.choice([item for item in cases if item != last_examples.get(engine)])
+    for key, box in example_boxes.items():
+        put(box, case[key])
+    for entry, value in [(owner, 'DEMO' if engine == 'Oracle' else 'public'), (names, case['table'])]:
+        entry.delete(0, 'end')
+        entry.insert(0, value)
+    put(query, '')
+    register()
+    last_examples[engine] = case
+    put(result, '')
+    for title in ('종합 분석', 'SQL 비교', '실행계획', '인덱스 추천'):
+        clear(views.tab(title))
+    views.set('종합 분석')
+    tabs.set('SQL 비교')
+    sql_hint.configure(text=f"{case['title']} · 가상 실행계획 — {case['tip']}")
+
+
 def run():
     original = get(before)
     if not original.strip():
@@ -323,6 +367,11 @@ def run():
     report = analyzer.analyze(original, proposed, get(raw), get(pb), get(pa), dbms.get())
     if notes:
         report = '자동 개선 후보\n' + '\n'.join(notes) + '\n\n' + report
+    case = current_example()
+    if case:
+        tip = f"{case['title']} · {case['dbms']} 가상 실행계획 — {case['tip']}"
+        notes.insert(0, tip)
+        report = tip + '\n\n' + report
     put(result, report)
     render_dashboard(original, proposed, report, notes)
     tabs.set('분석 결과')
@@ -342,6 +391,22 @@ def export():
 button(sql_actions, '분석 시작', guard(run), primary=True).pack(side='right')
 button(actions, text='분석 실행', command=guard(run)).pack(side='left', padx=6)
 button(actions, text='Excel 저장', command=guard(export)).pack(side='left', padx=6)
+example_button = button(sql_actions, '', guard(load_example))
+example_button.configure(width=175, height=42)
+example_button.pack(side='right', padx=(0, 10))
+result_example_button = button(actions, '', guard(load_example))
+result_example_button.configure(width=175)
+result_example_button.pack(side='right', padx=6)
+
+
+def update_example_buttons(*_):
+    for control in (example_button, result_example_button):
+        control.configure(text=f'{dbms.get()} 랜덤 예시')
+    sql_hint.configure(text=default_hint)
+
+
+dbms.trace_add('write', update_example_buttons)
+update_example_buttons()
 h = tabs.tab('분석 이력')
 hc = row(h)
 hc.pack(fill='x')
