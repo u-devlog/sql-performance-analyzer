@@ -13,12 +13,11 @@ from openpyxl import Workbook
 from sqlglot.errors import SqlglotError
 
 import analyzer
-from local_launch import WEB_PORT, launch
+from local_launch import WEB_PORT, open_desktop_window
 
 
 HISTORY_PATH = Path(__file__).with_name("history.db")
 DESKTOP_LOCK = Lock()
-desktop_process = None
 
 
 def history_db():
@@ -114,20 +113,16 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
             self.send_json(500, {"error": "분석 이력을 저장하지 못했습니다."})
 
     def open_desktop(self, data):
-        global desktop_process
         if self.headers.get("Origin") != f"http://{self.headers.get('Host')}":
             self.send_json(403, {"error": "로컬 웹 화면에서 실행하세요."})
             return
         with DESKTOP_LOCK:
-            if desktop_process is not None and desktop_process.poll() is None:
-                self.send_json(200, {"message": "이미 실행한 데스크톱 창을 확인하세요."})
-                return
             try:
-                desktop_process = launch("main.py")
-            except OSError:
-                self.send_json(500, {"error": "데스크톱 앱을 실행하지 못했습니다."})
+                message = open_desktop_window()
+            except OSError as error:
+                self.send_json(500, {"error": str(error)})
                 return
-        self.send_json(200, {"message": "데스크톱 앱에 실행 요청을 보냈습니다."})
+        self.send_json(200, {"message": message})
 
     def extract_tables(self, data):
         before, after = text_fields(data, "before", "after")
