@@ -7,7 +7,7 @@ import random
 import re
 import tkinter as tk
 from tkinter import ttk
-from openpyxl import Workbook
+from excel_report import build_report
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -361,6 +361,9 @@ def load_example():
     sql_hint.configure(text=f"{case['title']} · 가상 실행계획 — {case['tip']}")
 
 
+export_snapshot = {}
+
+
 def run():
     original = get(before)
     if not original.strip():
@@ -388,6 +391,9 @@ def run():
         tip = f"{case['title']} · {case['dbms']} 가상 실행계획 — {case['tip']}"
         notes.insert(0, tip)
         report = tip + '\n\n' + report
+    export_snapshot.update(report=report, dbms=dbms.get(), before=original, after=proposed,
+                           beforePlan=get(pb), afterPlan=get(pa),
+                           title=case['title'] if case else '', tip=case['tip'] if case else '')
     put(result, report)
     render_dashboard(original, proposed, report, notes, timing)
     tabs.set('분석 결과')
@@ -396,14 +402,10 @@ def export():
     path = filedialog.asksaveasfilename(defaultextension='.xlsx', filetypes=[('Excel', '*.xlsx')])
     if not path:
         return
-    w = Workbook()
-    s = w.active
-    s.title = 'Analysis'
-    s.column_dimensions['A'].width = 110
-    for line in get(result).splitlines():
-        cell = s.cell(s.max_row + 1, 1, line)
-        cell.data_type = 's'
-    w.save(path)
+    report = get(result)
+    workbook = build_report(**export_snapshot) if export_snapshot.get('report') == report else build_report(report)
+    workbook.save(path)
+
 button(sql_actions, '분석 시작', guard(run), primary=True).pack(side='right')
 button(actions, text='분석 실행', command=guard(run)).pack(side='left', padx=6)
 button(actions, text='Excel 저장', command=guard(export)).pack(side='left', padx=6)

@@ -411,6 +411,7 @@
   let resultSubtitle = "";
   let running = false;
   let latestReport = "";
+  let exportSnapshot = null;
 
   function showStatus(message, error = false) {
     el("status").textContent = message;
@@ -561,6 +562,11 @@
     try {
       const data = await (await request("/analyze", input)).json();
       render(data, input);
+      exportSnapshot = {
+        report: latestReport, dbms: input.dbms, before: data.before, after: data.after,
+        beforePlan: input.beforePlan, afterPlan: input.afterPlan,
+        title: isExample ? example.title : "", tip: isExample ? example.tip : ""
+      };
       resultSubtitle = isExample ? example.title + " · " + example.dbms + " 가상 실행계획 · " + example.tip : input.dbms + " · 실행계획 비교";
       el("resultTab").disabled = false;
       showView("result");
@@ -617,7 +623,7 @@
     showStatus("분석 이력을 저장했습니다.");
   });
   action("exportExcel", async () => {
-    const response = await request("/export", {report: latestReport});
+    const response = await request("/export", exportSnapshot);
     const url = URL.createObjectURL(await response.blob());
     const link = Object.assign(document.createElement("a"), {href: url, download: "sql-analysis.xlsx"});
     link.click();

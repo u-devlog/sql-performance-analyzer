@@ -119,7 +119,7 @@ class Desktop(unittest.TestCase):
                 ui.export()
             workbook = load_workbook(path)
             try:
-                cells = [cell for cell in workbook["Analysis"]["A"] if cell.value is not None]
+                cells = [cell for cell in workbook["Analysis"]["A"][1:] if cell.value is not None]
                 self.assertEqual([cell.value for cell in cells], lines)
                 self.assertEqual(cells[1].data_type, "s")
             finally:
