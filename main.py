@@ -14,7 +14,7 @@ from pathlib import Path
 import webbrowser
 from urllib.error import URLError
 from urllib.request import urlopen
-from local_launch import WEB_URL, launch
+from local_launch import DESKTOP_TITLE, WEB_URL, launch
 ctk.set_appearance_mode('System')
 BG = ('#F4F6FA', '#11151D')
 PANEL = ('#FFFFFF', '#1B212D')
@@ -26,7 +26,7 @@ ACCENT = ('#394FD0', '#A5B7FF')
 FONT = 'Malgun Gothic'
 
 app = ctk.CTk(fg_color=BG)
-app.title('SQL Performance Analyzer')
+app.title(DESKTOP_TITLE)
 app.geometry('1200x800')
 app.minsize(940, 580)
 
