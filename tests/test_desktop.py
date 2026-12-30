@@ -86,7 +86,7 @@ class Desktop(unittest.TestCase):
 
     def test_example_catalog(self):
         catalog = ui.read_examples()
-        self.assertEqual(set(catalog), {"Oracle", "PostgreSQL", "MongoDB"})
+        self.assertEqual(set(catalog), {"Oracle", "PostgreSQL", "MySQL", "MariaDB", "MongoDB"})
         catalog.pop("MongoDB")
         for engine, cases in catalog.items():
             self.assertEqual(len(cases), 10)
@@ -96,6 +96,13 @@ class Desktop(unittest.TestCase):
                     self.assertEqual(case["dbms"], engine)
                     report = ui.analyzer.analyze(case["before"], case["after"], case["metadata"],
                                                  case["beforePlan"], case["afterPlan"], engine)
+                    if engine in ui.mysql_plan.ENGINES:
+                        self.assertIn("최대 예상 행 수", report)
+                        a, b = [ui.mysql_plan.parse(case[key], engine) for key in ("beforePlan", "afterPlan")]
+                        self.assertGreater(a.value, b.value)
+                        self.assertGreater(a.ms, b.ms)
+                        self.assertTrue(ui.analyzer.metadata(case["metadata"], engine))
+                        continue
                     self.assertIn("Optimizer Cost:", report)
                     title, times, change = ui.analyzer.timing_summary(case["beforePlan"], case["afterPlan"])
                     self.assertIn("가상", title)
@@ -109,7 +116,7 @@ class Desktop(unittest.TestCase):
         ui.last_examples.clear()
         previous = {}
         with patch.object(ui.random, "choice", side_effect=lambda choices: choices[0]):
-            for engine in ("Oracle", "PostgreSQL") * 2:
+            for engine in ("Oracle", "PostgreSQL", "MySQL", "MariaDB") * 2:
                 original = ui.get(ui.before)
                 ui.dbms.set(engine)
                 self.assertEqual(ui.get(ui.before), original)
@@ -126,7 +133,9 @@ class Desktop(unittest.TestCase):
                 self.assertIn(case["tip"], ui.get(ui.result))
                 self.assertIn("실행 시간 비교 · 가상 예시", ui.get(ui.result))
                 for key in ("beforePlan", "afterPlan"):
-                    self.assertIn(ui.format_ms(ui.analyzer.execution_time(case[key])), ui.get(ui.result))
+                    ms = (ui.mysql_plan.parse(case[key], engine).ms if engine in ui.mysql_plan.ENGINES
+                          else ui.analyzer.execution_time(case[key]))
+                    self.assertIn(ui.format_ms(ms), ui.get(ui.result))
                 ui.app.update()
         ui.put(ui.before, "SELECT 1")
         self.assertIsNone(ui.current_example())
@@ -181,7 +190,7 @@ class Desktop(unittest.TestCase):
             def choose_path(**options):
                 return str(Path(tmp) / options["initialfile"])
 
-            for engine in ("Oracle", "PostgreSQL"):
+            for engine in ("Oracle", "PostgreSQL", "MySQL", "MariaDB"):
                 ui.dbms.set(engine)
                 ui.load_example()
                 title = ui.current_example()["title"]

@@ -75,7 +75,7 @@
 <header><div class="shell header">
   <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>SQL Performance Analyzer</div>
   <div class="actions">
-    <label for="dbms">DBMS <select id="dbms" form="analysis"><option>Oracle</option><option>PostgreSQL</option><option>MongoDB</option></select></label>
+    <label for="dbms">DBMS <select id="dbms" form="analysis"><option>Oracle</option><option>PostgreSQL</option><option>MySQL</option><option>MariaDB</option><option>MongoDB</option></select></label>
     <button type="button" id="openDesktop">앱 실행하기</button>
   </div>
 </div></header>
@@ -210,11 +210,245 @@
     "query": "db.orders.find({status: \"PAID\"}).explain(\"executionStats\")",
     "note": "Compass에서 필터 입력 → Explain → JSON을 복사하세요. mongosh의 executionStats는 조회를 실행합니다. 계획만 보려면 queryPlanner를 사용하세요."
   },
+  "MySQL": {
+    "tools": "MySQL Workbench · DBeaver",
+    "query": "EXPLAIN FORMAT=JSON SELECT * FROM orders;",
+    "note": "query_block JSON 또는 헤더를 포함한 EXPLAIN 표를 붙여넣으세요. MySQL 8.0.18 이상에서 EXPLAIN ANALYZE는 실제 쿼리를 실행하며 트리에서 시간을 읽을 수 있습니다."
+  },
+  "MariaDB": {
+    "tools": "HeidiSQL · DBeaver",
+    "query": "EXPLAIN FORMAT=JSON SELECT * FROM orders;",
+    "note": "JSON 또는 헤더를 포함한 EXPLAIN 표를 붙여넣으세요. ANALYZE FORMAT=JSON은 실제 쿼리를 실행하며 최상위 r_total_time_ms가 있으면 시간을 표시합니다."
+  },
   "reference": "MongoDB는 DBMS에서 선택한 뒤 explain JSON을 입력하세요."
 }
 </script>
 <script type="application/json" id="exampleData">
 {
+  "MySQL": [
+    {
+      "dbms": "MySQL",
+      "title": "일별 주문",
+      "table": "orders",
+      "tip": "날짜 함수 대신 하루 범위로 조회합니다.",
+      "before": "SELECT id FROM orders WHERE DATE(created_at) = '2026-01-15'",
+      "after": "SELECT id FROM orders WHERE created_at >= '2026-01-15' AND created_at < '2026-01-16'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\torders\t45000\tix_orders_created_at\tBTREE\tVALID\tcreated_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"5401.00\"\n    },\n    \"table\": {\n      \"table_name\": \"orders\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 45000\n    }\n  },\n  \"demo_time_ms\": 107.907\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"18.40\"\n    },\n    \"table\": {\n      \"table_name\": \"orders\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_orders_created_at\",\n      \"rows_examined_per_scan\": 145\n    }\n  },\n  \"demo_time_ms\": 1.109\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "연간 입사자",
+      "table": "employees",
+      "tip": "입사 연도를 날짜 범위로 표현합니다.",
+      "before": "SELECT id FROM employees WHERE YEAR(hired_at) = 2025",
+      "after": "SELECT id FROM employees WHERE hired_at >= '2025-01-01' AND hired_at < '2026-01-01'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\temployees\t16800\tix_employees_hired_at\tBTREE\tVALID\thired_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"2017.00\"\n    },\n    \"table\": {\n      \"table_name\": \"employees\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 16800\n    }\n  },\n  \"demo_time_ms\": 40.864\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"97.48\"\n    },\n    \"table\": {\n      \"table_name\": \"employees\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_employees_hired_at\",\n      \"rows_examined_per_scan\": 804\n    }\n  },\n  \"demo_time_ms\": 2.778\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "상품명 접두어",
+      "table": "products",
+      "tip": "접두어 검색에 인덱스를 활용합니다.",
+      "before": "SELECT id FROM products WHERE LEFT(name, 3) = 'ABC'",
+      "after": "SELECT id FROM products WHERE name LIKE 'ABC%'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tproducts\t38500\tix_products_name\tBTREE\tVALID\tname\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"4621.00\"\n    },\n    \"table\": {\n      \"table_name\": \"products\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 38500\n    }\n  },\n  \"demo_time_ms\": 92.631\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"11.08\"\n    },\n    \"table\": {\n      \"table_name\": \"products\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_products_name\",\n      \"rows_examined_per_scan\": 84\n    }\n  },\n  \"demo_time_ms\": 1.164\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "가격 구간",
+      "table": "items",
+      "tip": "금액 연산을 상수 쪽으로 이동합니다.",
+      "before": "SELECT id FROM items WHERE price + 1000 < 20000",
+      "after": "SELECT id FROM items WHERE price < 19000",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\titems\t7600\tix_items_price\tBTREE\tVALID\tprice\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"913.00\"\n    },\n    \"table\": {\n      \"table_name\": \"items\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 7600\n    }\n  },\n  \"demo_time_ms\": 19.159\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"45.40\"\n    },\n    \"table\": {\n      \"table_name\": \"items\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_items_price\",\n      \"rows_examined_per_scan\": 370\n    }\n  },\n  \"demo_time_ms\": 1.945\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "예약 월 조회",
+      "table": "bookings",
+      "tip": "월 시작일과 다음 달 시작일을 사용합니다.",
+      "before": "SELECT id FROM bookings WHERE DATE_FORMAT(booked_at, '%Y-%m') = '2026-05'",
+      "after": "SELECT id FROM bookings WHERE booked_at >= '2026-05-01' AND booked_at < '2026-06-01'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tbookings\t99100\tix_bookings_booked_at\tBTREE\tVALID\tbooked_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"11893.00\"\n    },\n    \"table\": {\n      \"table_name\": \"bookings\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 99100\n    }\n  },\n  \"demo_time_ms\": 237.116\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"74.20\"\n    },\n    \"table\": {\n      \"table_name\": \"bookings\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_bookings_booked_at\",\n      \"rows_examined_per_scan\": 610\n    }\n  },\n  \"demo_time_ms\": 2.616\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "미처리 작업",
+      "table": "jobs",
+      "tip": "상태와 우선순위 복합 인덱스를 추가한 경우입니다.",
+      "before": "SELECT id FROM jobs WHERE state = 'READY' AND priority >= 8",
+      "after": "SELECT id FROM jobs WHERE state = 'READY' AND priority >= 8",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tjobs\t24600\tix_jobs_state_priority\tBTREE\tVALID\tstate\t1\ndemo\tjobs\t24600\tix_jobs_state_priority\tBTREE\tVALID\tpriority\t2",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"2953.00\"\n    },\n    \"table\": {\n      \"table_name\": \"jobs\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 24600\n    }\n  },\n  \"demo_time_ms\": 59.835\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"7.12\"\n    },\n    \"table\": {\n      \"table_name\": \"jobs\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_jobs_state_priority\",\n      \"rows_examined_per_scan\": 51\n    }\n  },\n  \"demo_time_ms\": 1.385\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "고객별 결제",
+      "table": "payments",
+      "tip": "고객과 결제 상태를 묶은 인덱스를 비교합니다.",
+      "before": "SELECT id FROM payments WHERE customer_id = 42 AND status = 'PAID'",
+      "after": "SELECT id FROM payments WHERE customer_id = 42 AND status = 'PAID'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tpayments\t58400\tix_payments_customer_id_status\tBTREE\tVALID\tcustomer_id\t1\ndemo\tpayments\t58400\tix_payments_customer_id_status\tBTREE\tVALID\tstatus\t2",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"7009.00\"\n    },\n    \"table\": {\n      \"table_name\": \"payments\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 58400\n    }\n  },\n  \"demo_time_ms\": 140.412\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"5.32\"\n    },\n    \"table\": {\n      \"table_name\": \"payments\",\n      \"access_type\": \"ref\",\n      \"key\": \"ix_payments_customer_id_status\",\n      \"rows_examined_per_scan\": 36\n    }\n  },\n  \"demo_time_ms\": 1.45\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "재고 부족",
+      "table": "stock",
+      "tip": "창고 번호와 재고 수량을 함께 인덱싱합니다.",
+      "before": "SELECT id FROM stock WHERE warehouse_id = 3 AND qty < 10",
+      "after": "SELECT id FROM stock WHERE warehouse_id = 3 AND qty < 10",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tstock\t18000\tix_stock_warehouse_id_qty\tBTREE\tVALID\twarehouse_id\t1\ndemo\tstock\t18000\tix_stock_warehouse_id_qty\tBTREE\tVALID\tqty\t2",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"2161.00\"\n    },\n    \"table\": {\n      \"table_name\": \"stock\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 18000\n    }\n  },\n  \"demo_time_ms\": 44.321\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"6.76\"\n    },\n    \"table\": {\n      \"table_name\": \"stock\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_stock_warehouse_id_qty\",\n      \"rows_examined_per_scan\": 48\n    }\n  },\n  \"demo_time_ms\": 1.578\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "만료 세션",
+      "table": "sessions",
+      "tip": "만료 시각에 범위 인덱스를 적용합니다.",
+      "before": "SELECT id FROM sessions WHERE expires_at < '2026-03-01'",
+      "after": "SELECT id FROM sessions WHERE expires_at < '2026-03-01'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tsessions\t102000\tix_sessions_expires_at\tBTREE\tVALID\texpires_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"12241.00\"\n    },\n    \"table\": {\n      \"table_name\": \"sessions\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 102000\n    }\n  },\n  \"demo_time_ms\": 244.421\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"12.28\"\n    },\n    \"table\": {\n      \"table_name\": \"sessions\",\n      \"access_type\": \"range\",\n      \"key\": \"ix_sessions_expires_at\",\n      \"rows_examined_per_scan\": 94\n    }\n  },\n  \"demo_time_ms\": 1.788\n}"
+    },
+    {
+      "dbms": "MySQL",
+      "title": "게시물 작성자",
+      "table": "posts",
+      "tip": "작성자 인덱스를 추가한 전후를 비교합니다.",
+      "before": "SELECT id FROM posts WHERE author_id = 73",
+      "after": "SELECT id FROM posts WHERE author_id = 73",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tposts\t32400\tix_posts_author_id\tBTREE\tVALID\tauthor_id\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"3889.00\"\n    },\n    \"table\": {\n      \"table_name\": \"posts\",\n      \"access_type\": \"ALL\",\n      \"rows_examined_per_scan\": 32400\n    }\n  },\n  \"demo_time_ms\": 78.807\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"cost_info\": {\n      \"query_cost\": \"3.04\"\n    },\n    \"table\": {\n      \"table_name\": \"posts\",\n      \"access_type\": \"ref\",\n      \"key\": \"ix_posts_author_id\",\n      \"rows_examined_per_scan\": 17\n    }\n  },\n  \"demo_time_ms\": 1.704\n}"
+    }
+  ],
+  "MariaDB": [
+    {
+      "dbms": "MariaDB",
+      "title": "일별 주문",
+      "table": "orders",
+      "tip": "날짜 함수 대신 하루 범위로 조회합니다.",
+      "before": "SELECT id FROM orders WHERE DATE(created_at) = '2026-01-15'",
+      "after": "SELECT id FROM orders WHERE created_at >= '2026-01-15' AND created_at < '2026-01-16'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\torders\t45000\tix_orders_created_at\tBTREE\tVALID\tcreated_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"orders\",\n          \"access_type\": \"ALL\",\n          \"rows\": 45000\n        }\n      }\n    ],\n    \"r_total_time_ms\": 108.257\n  },\n  \"demo_time_ms\": 108.257\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"orders\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_orders_created_at\",\n          \"rows\": 145\n        }\n      }\n    ],\n    \"r_total_time_ms\": 1.459\n  },\n  \"demo_time_ms\": 1.459\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "연간 입사자",
+      "table": "employees",
+      "tip": "입사 연도를 날짜 범위로 표현합니다.",
+      "before": "SELECT id FROM employees WHERE YEAR(hired_at) = 2025",
+      "after": "SELECT id FROM employees WHERE hired_at >= '2025-01-01' AND hired_at < '2026-01-01'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\temployees\t16800\tix_employees_hired_at\tBTREE\tVALID\thired_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"employees\",\n          \"access_type\": \"ALL\",\n          \"rows\": 16800\n        }\n      }\n    ],\n    \"r_total_time_ms\": 41.214\n  },\n  \"demo_time_ms\": 41.214\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"employees\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_employees_hired_at\",\n          \"rows\": 804\n        }\n      }\n    ],\n    \"r_total_time_ms\": 3.128\n  },\n  \"demo_time_ms\": 3.128\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "상품명 접두어",
+      "table": "products",
+      "tip": "접두어 검색에 인덱스를 활용합니다.",
+      "before": "SELECT id FROM products WHERE LEFT(name, 3) = 'ABC'",
+      "after": "SELECT id FROM products WHERE name LIKE 'ABC%'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tproducts\t38500\tix_products_name\tBTREE\tVALID\tname\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"products\",\n          \"access_type\": \"ALL\",\n          \"rows\": 38500\n        }\n      }\n    ],\n    \"r_total_time_ms\": 92.981\n  },\n  \"demo_time_ms\": 92.981\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"products\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_products_name\",\n          \"rows\": 84\n        }\n      }\n    ],\n    \"r_total_time_ms\": 1.514\n  },\n  \"demo_time_ms\": 1.514\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "가격 구간",
+      "table": "items",
+      "tip": "금액 연산을 상수 쪽으로 이동합니다.",
+      "before": "SELECT id FROM items WHERE price + 1000 < 20000",
+      "after": "SELECT id FROM items WHERE price < 19000",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\titems\t7600\tix_items_price\tBTREE\tVALID\tprice\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"items\",\n          \"access_type\": \"ALL\",\n          \"rows\": 7600\n        }\n      }\n    ],\n    \"r_total_time_ms\": 19.509\n  },\n  \"demo_time_ms\": 19.509\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"items\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_items_price\",\n          \"rows\": 370\n        }\n      }\n    ],\n    \"r_total_time_ms\": 2.295\n  },\n  \"demo_time_ms\": 2.295\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "예약 월 조회",
+      "table": "bookings",
+      "tip": "월 시작일과 다음 달 시작일을 사용합니다.",
+      "before": "SELECT id FROM bookings WHERE DATE_FORMAT(booked_at, '%Y-%m') = '2026-05'",
+      "after": "SELECT id FROM bookings WHERE booked_at >= '2026-05-01' AND booked_at < '2026-06-01'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tbookings\t99100\tix_bookings_booked_at\tBTREE\tVALID\tbooked_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"bookings\",\n          \"access_type\": \"ALL\",\n          \"rows\": 99100\n        }\n      }\n    ],\n    \"r_total_time_ms\": 237.466\n  },\n  \"demo_time_ms\": 237.466\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"bookings\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_bookings_booked_at\",\n          \"rows\": 610\n        }\n      }\n    ],\n    \"r_total_time_ms\": 2.966\n  },\n  \"demo_time_ms\": 2.966\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "미처리 작업",
+      "table": "jobs",
+      "tip": "상태와 우선순위 복합 인덱스를 추가한 경우입니다.",
+      "before": "SELECT id FROM jobs WHERE state = 'READY' AND priority >= 8",
+      "after": "SELECT id FROM jobs WHERE state = 'READY' AND priority >= 8",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tjobs\t24600\tix_jobs_state_priority\tBTREE\tVALID\tstate\t1\ndemo\tjobs\t24600\tix_jobs_state_priority\tBTREE\tVALID\tpriority\t2",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"jobs\",\n          \"access_type\": \"ALL\",\n          \"rows\": 24600\n        }\n      }\n    ],\n    \"r_total_time_ms\": 60.185\n  },\n  \"demo_time_ms\": 60.185\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"jobs\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_jobs_state_priority\",\n          \"rows\": 51\n        }\n      }\n    ],\n    \"r_total_time_ms\": 1.735\n  },\n  \"demo_time_ms\": 1.735\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "고객별 결제",
+      "table": "payments",
+      "tip": "고객과 결제 상태를 묶은 인덱스를 비교합니다.",
+      "before": "SELECT id FROM payments WHERE customer_id = 42 AND status = 'PAID'",
+      "after": "SELECT id FROM payments WHERE customer_id = 42 AND status = 'PAID'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tpayments\t58400\tix_payments_customer_id_status\tBTREE\tVALID\tcustomer_id\t1\ndemo\tpayments\t58400\tix_payments_customer_id_status\tBTREE\tVALID\tstatus\t2",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"payments\",\n          \"access_type\": \"ALL\",\n          \"rows\": 58400\n        }\n      }\n    ],\n    \"r_total_time_ms\": 140.762\n  },\n  \"demo_time_ms\": 140.762\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"payments\",\n          \"access_type\": \"ref\",\n          \"key\": \"ix_payments_customer_id_status\",\n          \"rows\": 36\n        }\n      }\n    ],\n    \"r_total_time_ms\": 1.8\n  },\n  \"demo_time_ms\": 1.8\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "재고 부족",
+      "table": "stock",
+      "tip": "창고 번호와 재고 수량을 함께 인덱싱합니다.",
+      "before": "SELECT id FROM stock WHERE warehouse_id = 3 AND qty < 10",
+      "after": "SELECT id FROM stock WHERE warehouse_id = 3 AND qty < 10",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tstock\t18000\tix_stock_warehouse_id_qty\tBTREE\tVALID\twarehouse_id\t1\ndemo\tstock\t18000\tix_stock_warehouse_id_qty\tBTREE\tVALID\tqty\t2",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"stock\",\n          \"access_type\": \"ALL\",\n          \"rows\": 18000\n        }\n      }\n    ],\n    \"r_total_time_ms\": 44.671\n  },\n  \"demo_time_ms\": 44.671\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"stock\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_stock_warehouse_id_qty\",\n          \"rows\": 48\n        }\n      }\n    ],\n    \"r_total_time_ms\": 1.928\n  },\n  \"demo_time_ms\": 1.928\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "만료 세션",
+      "table": "sessions",
+      "tip": "만료 시각에 범위 인덱스를 적용합니다.",
+      "before": "SELECT id FROM sessions WHERE expires_at < '2026-03-01'",
+      "after": "SELECT id FROM sessions WHERE expires_at < '2026-03-01'",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tsessions\t102000\tix_sessions_expires_at\tBTREE\tVALID\texpires_at\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"sessions\",\n          \"access_type\": \"ALL\",\n          \"rows\": 102000\n        }\n      }\n    ],\n    \"r_total_time_ms\": 244.771\n  },\n  \"demo_time_ms\": 244.771\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"sessions\",\n          \"access_type\": \"range\",\n          \"key\": \"ix_sessions_expires_at\",\n          \"rows\": 94\n        }\n      }\n    ],\n    \"r_total_time_ms\": 2.138\n  },\n  \"demo_time_ms\": 2.138\n}"
+    },
+    {
+      "dbms": "MariaDB",
+      "title": "게시물 작성자",
+      "table": "posts",
+      "tip": "작성자 인덱스를 추가한 전후를 비교합니다.",
+      "before": "SELECT id FROM posts WHERE author_id = 73",
+      "after": "SELECT id FROM posts WHERE author_id = 73",
+      "metadata": "OWNER\tTABLE_NAME\tNUM_ROWS\tINDEX_NAME\tINDEX_TYPE\tSTATUS\tCOLUMN_NAME\tCOLUMN_POSITION\ndemo\tposts\t32400\tix_posts_author_id\tBTREE\tVALID\tauthor_id\t1",
+      "beforePlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"posts\",\n          \"access_type\": \"ALL\",\n          \"rows\": 32400\n        }\n      }\n    ],\n    \"r_total_time_ms\": 79.157\n  },\n  \"demo_time_ms\": 79.157\n}",
+      "afterPlan": "{\n  \"query_block\": {\n    \"select_id\": 1,\n    \"nested_loop\": [\n      {\n        \"table\": {\n          \"table_name\": \"posts\",\n          \"access_type\": \"ref\",\n          \"key\": \"ix_posts_author_id\",\n          \"rows\": 17\n        }\n      }\n    ],\n    \"r_total_time_ms\": 2.054\n  },\n  \"demo_time_ms\": 2.054\n}"
+    }
+  ],
   "MongoDB": [
     {
       "dbms": "MongoDB",
@@ -612,7 +846,7 @@
       el("mongoAfter").value = example.afterPlan;
     } else {
       for (const field of fields) el(field).value = example[field];
-      el("owner").value = dbms === "Oracle" ? "DEMO" : "public";
+      el("owner").value = dbms === "Oracle" ? "DEMO" : dbms === "PostgreSQL" ? "public" : "demo";
       el("tableNames").value = example.table;
       el("metadataScript").value = "";
       el("copyScript").disabled = true;
@@ -637,12 +871,12 @@
 
   function renderTiming(input, data, demo) {
     const mongo = input.dbms === "MongoDB";
-    const before = mongo ? data.beforeTime : executionTime(input.beforePlan);
-    const after = mongo ? data.afterTime : executionTime(input.afterPlan);
+    const before = mongo || data.metric ? data.beforeTime : executionTime(input.beforePlan);
+    const after = mongo || data.metric ? data.afterTime : executionTime(input.afterPlan);
     el("timing").hidden = input.dbms !== "PostgreSQL" && before == null && after == null;
     if (el("timing").hidden) return "";
     const max = Math.max(before || 0, after || 0) || 1;
-    const simulated = demo || [input.beforePlan, input.afterPlan].some(plan => plan.includes("ms (가상)"));
+    const simulated = demo || data.simulated || [input.beforePlan, input.afterPlan].some(plan => plan.includes("ms (가상)"));
     const title = simulated ? "실행 시간 비교 · 가상 예시" : "실행 시간 비교";
     el("timeTitle").textContent = title;
     const ms = value => value == null ? "미입력" : value.toFixed(3) + " ms";
@@ -660,15 +894,15 @@
 
   function render(data, input, demo) {
     const mongo = input.dbms === "MongoDB";
-    const metric = mongo ? "검사 문서 수" : "Cost";
+    const metric = mongo ? "검사 문서 수" : (data.metric || "Cost");
     const key = mongo ? "Docs" : "Cost";
     const maximum = Math.max(data["before"+key] || 0, data["after"+key] || 0, 1);
     el("beforeCost").previousElementSibling.textContent = "AS-IS " + metric;
     el("afterCost").previousElementSibling.textContent = "TO-BE " + metric;
-    document.querySelector(".results-grid h2").textContent = mongo ? "검사 문서 수 비교" : "Optimizer Cost 비교";
+    document.querySelector(".results-grid h2").textContent = mongo || data.metric ? metric + " 비교" : "Optimizer Cost 비교";
     el("comparison").querySelector("h2").textContent = mongo ? "실행 통계" : "SQL 비교";
     el("comparison").querySelectorAll("h3").forEach((h,i) => h.textContent = (i ? "TO-BE" : "AS-IS") + (mongo ? "" : " SQL"));
-    el("results").querySelector("footer").textContent = mongo ? "검사 문서 수는 실행 통계 기준입니다." : "Optimizer Cost는 실행계획의 추정 비용입니다.";
+    el("results").querySelector("footer").textContent = mongo ? "검사 문서 수는 실행 통계 기준입니다." : (data.metricNote || "Optimizer Cost는 실행계획의 추정 비용입니다.");
     for (const side of ["before", "after"]) {
       const cost = data[side + key];
       const nodes = data[side + "Nodes"].filter(([, , operation]) => operation !== "SELECT STATEMENT");
@@ -822,6 +1056,10 @@
   el("analysis").addEventListener("submit", analyze);
   function updateExampleButton() {
     const mongo = mongoMode();
+    const mysql = ["MySQL", "MariaDB"].includes(el("dbms").value);
+    if (mysql && el("owner").value === "BAMS") el("owner").value = "";
+    el("owner").placeholder = mysql ? "비우면 현재 DB" : "스키마 이름";
+    el("beforePlan").placeholder = el("afterPlan").placeholder = mysql ? "EXPLAIN FORMAT=JSON 또는 헤더 포함 표" : "";
     el("sqlInputs").hidden = el("metaInputs").hidden = mongo;
     el("before").required = !mongo;
     el("mongoBefore").required = mongo;

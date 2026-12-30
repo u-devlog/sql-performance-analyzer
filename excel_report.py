@@ -18,6 +18,7 @@ from openpyxl.utils import get_column_letter
 
 import analyzer
 import mongo_plan
+import mysql_plan
 
 EXPORT_LOCK = Lock()
 _last_export_ms = 0
@@ -30,7 +31,7 @@ def export_filename(dbms, title):
         stamp = _last_export_ms = max(time_ns() // 1_000_000, _last_export_ms + 1)
     seconds, millis = divmod(stamp, 1000)
     date = datetime.fromtimestamp(seconds).strftime("%Y%m%d_%H%M%S")
-    engine = dbms if dbms in ("Oracle", "PostgreSQL", "MongoDB") else "SQL"
+    engine = dbms if dbms in ("Oracle", "PostgreSQL", "MongoDB", *mysql_plan.ENGINES) else "SQL"
     name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", title)[:60].strip(" ._") or "직접입력"
     return f"{engine}_{name}_{date}_{millis:03d}.xlsx"
 
@@ -142,7 +143,7 @@ def build_report(report, dbms="", before="", after="", beforePlan="", afterPlan=
     summary.sheet_view.zoomScale = 85
     mongo = dbms == "MongoDB"
     banner(summary, 1, "MongoDB 실행계획 보고서" if mongo else "SQL 성능 분석 보고서", size=19, height=44)
-    simulated = title or "가상 실행계획" in report or "ms (가상)" in beforePlan + afterPlan
+    simulated = title or "실행 시간 비교 · 가상 예시" in report or "가상 실행계획" in report or "ms (가상)" in beforePlan + afterPlan
     banner(summary, 2, "   /   ".join(filter(None, (dbms, title, "학습용 가상 데이터" if simulated else "입력 실행계획 기준"))), BLUE)
     banner(summary, 4, "01    성능 지표", PALE, NAVY)
     for i, name in enumerate(("지표", "AS-IS", "TO-BE", "차이", "변화율", "판정"), 1):
@@ -157,6 +158,12 @@ def build_report(report, dbms="", before="", after="", beforePlan="", afterPlan=
         metric(summary, 9, "반환 문서 수", *(p.returned for p in plans), "#,##0", 3, 24, 34, check_count=True)
         banner(summary, 10, "차이 = TO-BE − AS-IS     /     반환 문서 수가 다르면 조회 조건과 결과를 확인하세요.", WHITE, INK, 10)
         footer = 36
+    elif dbms in mysql_plan.ENGINES:
+        a, b = (mysql_plan.parse(plan, dbms) for plan in (beforePlan, afterPlan))
+        metric(summary, 6, mysql_plan.METRIC, a.value, b.value, "#,##0.00", 0)
+        metric(summary, 7, "실행 시간 (ms)", a.ms, b.ms, "#,##0.000", 3)
+        banner(summary, 8, mysql_plan.NOTE, WHITE, INK, 10)
+        footer = 24
     else:
         for row, name, parser, fmt, col in (
             (6, "Optimizer Cost", analyzer.cost, "#,##0.00", 0),
