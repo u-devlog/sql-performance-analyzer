@@ -2,6 +2,7 @@ import customtkinter as ctk
 from tkinter import messagebox, filedialog
 import analyzer
 import mongo_plan
+import mysql_plan
 import difflib
 import json
 import random
@@ -65,7 +66,7 @@ def menu(title, values, **options):
     ctk.CTkLabel(bar, text=title, text_color=MUTED, font=(FONT, 12)).pack(side='right')
 
 
-menu('DBMS', ['Oracle', 'PostgreSQL', 'MongoDB'], variable=dbms)
+menu('DBMS', ['Oracle', 'PostgreSQL', *mysql_plan.ENGINES, 'MongoDB'], variable=dbms)
 menu('테마', ['System', 'Light', 'Dark'], command=ctk.set_appearance_mode)
 
 
@@ -293,6 +294,11 @@ def render_dashboard(original, proposed, report, notes, timing, plans=None):
         a, b = (plan.docs for plan in plans)
         metric = '검사 문서 수'
         nodes = [plan.nodes for plan in plans]
+    elif dbms.get() in mysql_plan.ENGINES:
+        sql_plans = [mysql_plan.parse(get(box), dbms.get()) for box in (pb, pa)]
+        a, b = (plan.value for plan in sql_plans)
+        nodes = [plan.nodes for plan in sql_plans]
+        metric = mysql_plan.METRIC
     else:
         a, b = analyzer.cost(get(pb)), analyzer.cost(get(pa))
         metric = 'Cost'
@@ -309,7 +315,7 @@ def render_dashboard(original, proposed, report, notes, timing, plans=None):
         card.grid(row=0, column=i, sticky='ew', padx=5)
         label(card, title, 14)
         label(card, f'{value:,.2f}' if isinstance(value, float) else f'{value:,}' if isinstance(value, int) else value or '미입력', 30, True)
-    label(summary, '검사 문서 수 비교' if plans else 'Optimizer Cost 비교', 18, True)
+    label(summary, f'{metric} 비교' if metric != 'Cost' else 'Optimizer Cost 비교', 18, True)
     maximum = max(a or 0, b or 0, 1)
     for title, value, color in [('AS-IS', a, '#64748b'), ('TO-BE', b, '#16a34a')]:
         label(summary, f"{title}: {(value if value is not None else '미입력')}")
@@ -335,7 +341,9 @@ def render_dashboard(original, proposed, report, notes, timing, plans=None):
         label(summary, note)
     if re.search('TO_CHAR\\s*\\(', original, re.I) and (not re.search('TO_CHAR\\s*\\(', proposed, re.I)):
         label(summary, 'TO_CHAR 함수 제거: 인덱스 활용 가능성 검토')
-    if not plans:
+    if dbms.get() in mysql_plan.ENGINES:
+        label(summary, mysql_plan.NOTE)
+    elif not plans:
         label(summary, 'Cost는 실제 실행 시간이 아닙니다. 결과 동일성 및 실행 통계 검증 필요.')
     diff = views.tab('상세 비교')
     clear(diff)
@@ -420,7 +428,7 @@ def load_example():
     else:
         for key, box in example_boxes.items():
             put(box, case[key])
-        for entry, value in [(owner, 'DEMO' if engine == 'Oracle' else 'public'), (names, case['table'])]:
+        for entry, value in [(owner, {'Oracle': 'DEMO', 'PostgreSQL': 'public'}.get(engine, 'demo')), (names, case['table'])]:
             entry.delete(0, 'end')
             entry.insert(0, value)
         put(query, '')
@@ -476,9 +484,13 @@ def run():
     report = analyzer.analyze(original, proposed, get(raw), get(pb), get(pa), dbms.get())
     if notes:
         report = '자동 개선 후보\n' + '\n'.join(notes) + '\n\n' + report
-    timing = analyzer.timing_summary(get(pb), get(pa))
+    if dbms.get() in mysql_plan.ENGINES:
+        a, b = (mysql_plan.parse(get(box), dbms.get()) for box in (pb, pa))
+        timing = analyzer.timing_values(a.ms, b.ms, a.simulated or b.simulated)
+    else:
+        timing = analyzer.timing_summary(get(pb), get(pa))
     heading, times, change = timing
-    if dbms.get() == 'Oracle' and all(value is None for _, value in times):
+    if dbms.get() != 'PostgreSQL' and all(value is None for _, value in times):
         timing = None
     if timing:
         comparison = ' → '.join(f'{side} {format_ms(value)}' for side, value in times)
@@ -528,6 +540,12 @@ button(mongo_actions, '분석 시작', guard(run), primary=True).pack(side='left
 
 def update_example_buttons(*_):
     mongo = dbms.get() == 'MongoDB'
+    if dbms.get() in mysql_plan.ENGINES:
+        if owner.get() == 'BAMS':
+            owner.delete(0, 'end')
+        owner.configure(placeholder_text='DB 이름 (기본값: 현재 DB)')
+    elif not mongo:
+        owner.configure(placeholder_text='OWNER')
     if mongo != bool(mongo_boxes.winfo_manager()):
         for name in ('SQL 비교', '메타데이터'):
             tabs.buttons[name][0].configure(state='disabled' if mongo else 'normal')
@@ -547,7 +565,8 @@ def update_example_buttons(*_):
         render_guide()
     for control in (example_button, result_example_button):
         control.configure(text=f'{dbms.get()} 랜덤 예시')
-    sql_hint.configure(text=default_hint)
+    sql_hint.configure(text='EXPLAIN JSON이나 표를 실행계획 탭에 붙여넣으세요.'
+                       if dbms.get() in mysql_plan.ENGINES else default_hint)
 
 
 dbms.trace_add('write', update_example_buttons)

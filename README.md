@@ -2,7 +2,7 @@
 
 [![GitHub Actions 테스트 상태](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)
 
-웹과 Windows 데스크톱에서 Oracle·PostgreSQL의 SQL과 실행계획, MongoDB의 explain JSON을 분석합니다. Oracle과 PostgreSQL은 원본 SQL만 입력해도 개선 후보를 확인할 수 있습니다.
+웹과 Windows 데스크톱에서 Oracle·PostgreSQL·MySQL·MariaDB의 SQL과 실행계획, MongoDB의 explain JSON을 분석합니다. Oracle과 PostgreSQL은 원본 SQL만 입력해도 개선 후보를 확인할 수 있습니다.
 
 ## 실행 방법
 
@@ -17,15 +17,15 @@ py main.py
 
 MongoDB는 **실행계획** 또는 **분석 결과** 탭에서 **MongoDB 랜덤 예시**를 누른 뒤 **분석 시작**을 누르세요. [MongoDB 실행계획 분석](#mongodb-실행계획-분석)에서 예시와 입력 형식을 확인할 수 있습니다.
 
-Oracle과 PostgreSQL은 다음 순서로 사용합니다.
+SQL 기반 DBMS는 다음 순서로 사용합니다.
 
-1. 상단 **DBMS**에서 Oracle 또는 PostgreSQL을 선택합니다. DBMS만 바꾸면 현재 입력은 유지됩니다.
-2. **SQL 비교** 또는 **분석 결과** 탭에서 **Oracle 랜덤 예시** 또는 **PostgreSQL 랜덤 예시**를 누릅니다. 현재 SQL과 실행계획, 메타데이터가 예시로 교체되고 이전 분석 결과가 초기화됩니다. 보관할 결과가 있다면 먼저 이력에 저장하세요.
-3. **SQL 비교**에서 원본과 개선안, 튜닝 설명을 확인하고 **분석 시작**을 누릅니다. 보고서에는 예시의 가상 실행계획과 Cost 비교가 표시됩니다.
+1. 상단 **DBMS**에서 Oracle, PostgreSQL, MySQL, MariaDB 중 하나를 선택합니다. DBMS만 바꾸면 현재 입력은 유지됩니다.
+2. **SQL 비교** 또는 **분석 결과** 탭에서 선택한 DBMS의 **랜덤 예시**를 누릅니다. 현재 SQL과 실행계획, 메타데이터가 예시로 교체되고 이전 분석 결과가 초기화됩니다. 보관할 결과가 있다면 먼저 이력에 저장하세요.
+3. **SQL 비교**에서 원본과 개선안, 튜닝 설명을 확인하고 **분석 시작**을 누릅니다. 보고서에는 예시의 가상 실행계획과 DBMS별 비교 지표가 표시됩니다.
 
 ![데스크톱 PostgreSQL 랜덤 예시](screenshots/desktop-random.png)
 
-웹과 같은 예시 30개(Oracle, PostgreSQL, MongoDB 각 10개)를 사용합니다. 앱이 열려 있는 동안 DBMS별로 직전 예시를 제외합니다. 웹 서버나 DB 연결 없이 사용할 수 있으며, 예시가 담긴 `web.html`을 `main.py`와 같은 폴더에 두세요.
+웹과 같은 예시 50개(Oracle, PostgreSQL, MySQL, MariaDB, MongoDB 각 10개)를 사용합니다. 앱이 열려 있는 동안 DBMS별로 직전 예시를 제외합니다. 웹 서버나 DB 연결 없이 사용할 수 있으며, 예시가 담긴 `web.html`을 `main.py`와 같은 폴더에 두세요.
 
 ## 웹 버전
 
@@ -38,14 +38,16 @@ PowerShell에서 `py web.py`를 실행하고 [로컬 웹 화면](http://127.0.0.
 
 MongoDB는 [MongoDB 실행계획 분석](#mongodb-실행계획-분석)을 참고하세요.
 
-1. **DBMS**에서 Oracle 또는 PostgreSQL을 선택합니다. 선택만 바꾸면 입력한 내용은 유지됩니다.
-2. **Oracle 랜덤 예시** 또는 **PostgreSQL 랜덤 예시**를 누릅니다. 현재 입력한 SQL, 실행계획과 메타데이터가 예시로 교체됩니다.
-3. **분석 시작**을 눌러 튜닝 설명, SQL 변경점과 Cost 감소율을 확인합니다.
+1. **DBMS**에서 Oracle, PostgreSQL, MySQL, MariaDB 중 하나를 선택합니다. 선택만 바꾸면 입력한 내용은 유지됩니다.
+2. 선택한 DBMS의 **랜덤 예시**를 누릅니다. 현재 입력한 SQL, 실행계획과 메타데이터가 예시로 교체됩니다.
+3. **분석 시작**을 눌러 튜닝 설명, SQL 변경점과 Cost 또는 최대 예상 행 수 변화율을 확인합니다.
 
 | DBMS | 예시 수 | 주요 튜닝 사례 | 로컬 서버에서 바로 분석 |
 | --- | ---: | --- | --- |
 | Oracle | 10 | 날짜 함수 제거, 접두어 검색, 복합 인덱스 활용 | [Oracle 예시 열기](http://127.0.0.1:8765/?example=oracle) |
 | PostgreSQL | 10 | UUID 형변환, 배열 비교, 날짜 범위 검색 | [PostgreSQL 예시 열기](http://127.0.0.1:8765/?example=postgresql) |
+| MySQL | 10 | 날짜 범위, 접두어 검색, 복합 인덱스 | [MySQL 예시 열기](http://127.0.0.1:8765/?example=mysql) |
+| MariaDB | 10 | 날짜 범위, 접두어 검색, 복합 인덱스 | [MariaDB 예시 열기](http://127.0.0.1:8765/?example=mariadb) |
 
 같은 페이지에서 다시 누르면 해당 DBMS의 직전 예시를 제외하고 선택합니다. 다른 DBMS로 전환했다가 돌아와도 적용되며, 새로고침하면 선택 기록이 초기화됩니다.
 
@@ -77,9 +79,20 @@ MongoDB는 [MongoDB 실행계획 분석](#mongodb-실행계획-분석)을 참고
 |---|---|---|
 | Oracle | Toad for Oracle, SQL Developer | `EXPLAIN PLAN FOR SELECT * FROM orders;` 실행 후 같은 세션에서 [`SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY());`](https://docs.oracle.com/en/database/oracle/oracle-database/19/arpls/DBMS_XPLAN.html) 실행 |
 | PostgreSQL | pgAdmin, DBeaver | [`EXPLAIN SELECT * FROM orders;`](https://www.postgresql.org/docs/current/sql-explain.html) 실행 |
+| MySQL | MySQL Workbench, DBeaver | [`EXPLAIN FORMAT=JSON SELECT * FROM orders;`](https://dev.mysql.com/doc/refman/8.4/en/explain.html) |
+| MariaDB | HeidiSQL, DBeaver | `EXPLAIN FORMAT=JSON SELECT * FROM orders;` |
 | MongoDB | MongoDB Compass, mongosh | [Compass](https://www.mongodb.com/docs/compass/query-plan/)에서 컬렉션 선택 → 필터 입력 → **Explain** 또는 [mongosh](https://www.mongodb.com/docs/manual/reference/method/cursor.explain/)에서 `db.orders.find({status: "PAID"}).explain("queryPlanner")` 실행 |
 
 `orders`와 조회 조건은 실제 환경에 맞게 바꾸세요. PostgreSQL의 `EXPLAIN ANALYZE`와 MongoDB의 `explain("executionStats")`는 실제로 조회를 실행해 통계를 수집합니다. 앱은 DB에 연결하지 않고 입력한 결과만 분석합니다.
+
+### MySQL과 MariaDB 실행계획 분석
+
+원본 SQL을 입력하고 **실행계획** 칸에 `query_block`이 포함된 JSON 또는 헤더가 있는 EXPLAIN 표(탭이나 세로줄 구분)를 붙여넣으세요. 원본만 분석할 수 있고, 변경 후 계획도 입력하면 두 결과를 비교합니다. 메타데이터 조회 시 OWNER에는 데이터베이스 이름을 입력합니다. 비우면 `DATABASE()`를 사용합니다.
+
+- 접근 방식(`ALL`, `range`, `ref` 등), 선택 인덱스, 예상 행 수와 별도 정렬 여부를 확인합니다. MySQL의 `query_cost`가 있으면 상세 로그에 표시합니다. 인덱스 DDL은 자동 생성하지 않습니다.
+- **최대 예상 행 수**는 개별 접근 단계의 예상 행 수 중 가장 큰 값입니다. MySQL JSON의 `rows_examined_per_scan`, MariaDB JSON과 표의 `rows`를 사용합니다. 조인의 반복 횟수를 반영한 총 검사량이 아니므로 이 수치만으로 성능 개선을 판단하지 마세요.
+- 일반 EXPLAIN에는 실행 시간이 없습니다. [MySQL EXPLAIN ANALYZE](https://dev.mysql.com/doc/refman/8.4/en/explain.html)의 트리는 최상위 단계가 1회 실행된 경우 마지막 행까지의 시간을 읽습니다. 트리에서 접근 단계의 예상 출력 행 수는 JSON의 예상 검사 행 수와 다를 수 있으므로 같은 형식끼리 비교하세요. [MariaDB ANALYZE FORMAT=JSON](https://mariadb.com/docs/server/reference/sql-statements/administrative-sql-statements/analyze-and-explain-statements/analyze-format-json)은 최상위 `query_block.r_total_time_ms`를 읽습니다. **두 명령 모두 실제 쿼리를 실행합니다.**
+- 두 DBMS의 예시는 같은 10가지 상황을 서로 다른 JSON 형식으로 구성했습니다. `demo_time_ms`는 학습용 가상 시간입니다. MariaDB 전용 SQL 문법 일부는 공통 MySQL 파서에서 인식되지 않을 수 있습니다.
 
 ### MongoDB 실행계획 분석
 
@@ -112,8 +125,8 @@ print(EJSON.stringify(db.orders.find({status: "PAID"}).explain("executionStats")
 
 | 시트 | 내용 |
 | --- | --- |
-| 성능 요약 | Oracle·PostgreSQL은 Optimizer Cost와 실행 시간, MongoDB는 아래 네 지표를 표와 막대그래프로 비교 |
-| SQL 비교 또는 실행 통계 | Oracle·PostgreSQL은 SQL과 실행계획, MongoDB는 실행 통계와 실행계획 JSON을 좌우로 비교 |
+| 성능 요약 | Oracle·PostgreSQL은 Optimizer Cost와 실행 시간, MySQL·MariaDB는 최대 예상 행 수와 실행 시간, MongoDB는 아래 네 지표를 표와 막대그래프로 비교 |
+| SQL 비교 또는 실행 통계 | SQL 기반 DBMS는 SQL과 실행계획, MongoDB는 실행 통계와 실행계획 JSON을 좌우로 비교 |
 | Analysis | 인덱스 검토 의견과 실행계획 등 상세 분석 로그 |
 
 ### MongoDB 성능 요약
@@ -180,7 +193,7 @@ Oracle 10개와 PostgreSQL 10개 예시의 실행 시간과 Cost는 모두 **학
 
 ## 자동 테스트 결과
 
-Windows와 Python 3.13에서 아래 43건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
+Windows와 Python 3.13에서 아래 50건을 검증했습니다. [GitHub Actions 실행 기록](https://github.com/u-devlog/sql-performance-analyzer/actions/workflows/tests.yml)에서 실행별 결과를 확인할 수 있습니다. 상단 배지는 `main` 브랜치의 최신 상태를 표시합니다.
 
 | 테스트 영역 | 확인한 내용 | 통과 / 전체 |
 | --- | --- | ---: |
@@ -189,11 +202,12 @@ Windows와 Python 3.13에서 아래 43건을 검증했습니다. [GitHub Actions
 | SQL 변환 및 경고 | 윤일, 연말, 잘못된 날짜, `COUNT(*)`와 `SELECT *` 경고 구분 | 5 / 5 |
 | 실행계획 | Oracle 표 형식, PostgreSQL 텍스트·JSON, Cost 및 실행 시간 변화율, 누락·0 처리 | 6 / 6 |
 | 데스크톱 화면 | 탭과 테마 전환, Oracle 자동 분석, PostgreSQL 비교, 메타데이터 등록, Oracle 실행 시간 누락 처리, DBMS별 실행계획 도움말 전환 | 6 / 6 |
-| 데스크톱 랜덤 예시 | 예시 20개 분석 및 메타데이터 확인, DBMS 전환과 직전 예시 중복 방지 | 2 / 2 |
+| 데스크톱 랜덤 예시 | SQL 예시 40개 분석 및 메타데이터 확인, DBMS 전환과 직전 예시 중복 방지 | 2 / 2 |
 | Excel 보고서 | 웹 내보내기, 데스크톱 기본 파일명과 연속 저장 시 중복 방지, 그래프 데이터 레이블과 색상, 누락·증가·기준값 0 처리 | 4 / 4 |
 | 파일 및 이력 | Excel 내용 검증, SQLite 이력 저장·조회, 빈 보고서 저장 방지 | 3 / 3 |
 | MongoDB | 선택된 계획, 오류 입력, 0과 반환 건수 차이, 웹 단일 분석, 랜덤 예시 10개와 연속 중복 방지, Excel 비교 표와 그래프 4개의 데이터 참조 | 7 / 7 |
-| **합계** | | **43 / 43** |
+| MySQL·MariaDB | 중첩 조인, 실행 시간, 트리, 표, 오류 입력, 메타데이터, 웹·Excel 연동 | 7 / 7 |
+| **합계** | | **50 / 50** |
 
 샘플 SQL과 실행계획을 사용했습니다. 실제 DB에서의 성능 개선과 쿼리 결과 동일성, 웹 화면은 검증 범위에 포함되지 않습니다.
 

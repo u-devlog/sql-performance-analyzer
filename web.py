@@ -14,6 +14,7 @@ from sqlglot.errors import SqlglotError
 
 import analyzer
 import mongo_plan
+import mysql_plan
 from local_launch import WEB_PORT, open_desktop_window
 
 
@@ -105,7 +106,9 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(length))
             if not isinstance(data, dict):
                 raise ValueError("입력 형식을 확인하세요.")
-            engines = ("Oracle", "PostgreSQL", "MongoDB") if self.path == "/analyze" else ("Oracle", "PostgreSQL")
+            engines = ("Oracle", "PostgreSQL", *mysql_plan.ENGINES)
+            if self.path == "/analyze":
+                engines += ("MongoDB",)
             if self.path not in ("/history", "/export", "/desktop") and data.get("dbms") not in engines:
                 raise ValueError("이 작업에 지원되는 DBMS를 선택하세요.")
             handler(data)
@@ -198,14 +201,23 @@ class AnalyzerHandler(BaseHTTPRequestHandler):
         report = analyzer.analyze(before, after, metadata, before_plan, after_plan, dbms)
         if notes:
             report = "자동 개선 후보\n" + "\n".join(notes) + "\n\n" + report
-        before_cost, after_cost = (analyzer.cost(plan) for plan in (before_plan, after_plan))
+        extra = {}
+        if dbms in mysql_plan.ENGINES:
+            a, b = (mysql_plan.parse(plan, dbms) for plan in (before_plan, after_plan))
+            before_cost, after_cost = a.value, b.value
+            before_nodes, after_nodes = a.nodes, b.nodes
+            extra = dict(metric=mysql_plan.METRIC, metricNote=mysql_plan.NOTE,
+                         beforeTime=a.ms, afterTime=b.ms, simulated=a.simulated or b.simulated)
+        else:
+            before_cost, after_cost = (analyzer.cost(plan) for plan in (before_plan, after_plan))
+            before_nodes, after_nodes = (analyzer.plan_nodes(plan) for plan in (before_plan, after_plan))
         reduction = None
         if before_cost is not None and before_cost > 0 and after_cost is not None:
             reduction = (before_cost - after_cost) / before_cost * 100
         self.send_json(200, {
             "before": before, "after": after, "notes": notes, "report": report,
             "beforeCost": before_cost, "afterCost": after_cost, "reduction": reduction,
-            "beforeNodes": analyzer.plan_nodes(before_plan), "afterNodes": analyzer.plan_nodes(after_plan),
+            "beforeNodes": before_nodes, "afterNodes": after_nodes, **extra,
         })
 
 

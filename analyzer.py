@@ -3,6 +3,7 @@ import csv
 import io
 import re
 import difflib
+import mysql_plan
 import sqlglot
 from sqlglot import exp
 
@@ -24,12 +25,27 @@ def tables(sql, dbms="Oracle"):
         return []
     sql = extract_sql(sql)
     tree = sqlglot.parse_one(sql, read=dialect(dbms))
+    if dbms in mysql_plan.ENGINES:
+        aliases = {c.alias_or_name for c in tree.find_all(exp.CTE)}
+        return sorted({t.name for t in tree.find_all(exp.Table) if t.db or t.name not in aliases})
     ctes = {c.alias_or_name.upper() for c in tree.find_all(exp.CTE)}
     return sorted({t.name.upper() for t in tree.find_all(exp.Table) if t.name.upper() not in ctes})
 
 def script(owner, names, dbms="Oracle"):
     if not names:
         raise ValueError("테이블명을 입력하세요.")
+    if dbms in mysql_plan.ENGINES:
+        def literal(value):
+            return "CONVERT(X'" + value.strip().encode("utf8").hex() + "' USING utf8mb4)"
+        schema = literal(owner) if owner.strip() else "DATABASE()"
+        return f"""SELECT t.TABLE_SCHEMA AS OWNER, t.TABLE_NAME, t.TABLE_ROWS AS NUM_ROWS,
+ s.INDEX_NAME, s.INDEX_TYPE, 'UNKNOWN' AS STATUS, s.COLUMN_NAME,
+ s.SEQ_IN_INDEX AS COLUMN_POSITION
+FROM information_schema.TABLES t
+LEFT JOIN information_schema.STATISTICS s
+ ON t.TABLE_SCHEMA=s.TABLE_SCHEMA AND t.TABLE_NAME=s.TABLE_NAME
+WHERE t.TABLE_SCHEMA={schema} AND t.TABLE_NAME IN ({', '.join(literal(n) for n in names)})
+ORDER BY t.TABLE_NAME, s.INDEX_NAME, s.SEQ_IN_INDEX;"""
     if dialect(dbms) == "postgres":
         return pg_script(owner, names)
     q = lambda s: "'" + s.strip().upper().replace("'", "''") + "'"
@@ -68,7 +84,25 @@ def analyze(before, after, raw, pb, pa, dbms="Oracle"):
     lines = ['SQL 변경사항', '\n'.join(difflib.unified_diff(before.splitlines(), after.splitlines(), fromfile='AS-IS', tofile='TO-BE', lineterm='')) or '변경 없음', '\n인덱스 분석']
     refs = list(tree.find_all(exp.Table))
     where = tree.args.get('where')
-    if dialect(dbms) == "postgres":
+    if dbms in mysql_plan.ENGINES:
+        plans = [mysql_plan.parse(text, dbms) for text in (pb, pa)]
+        if any(plan.simulated for plan in plans):
+            lines.append("학습용 가상 실행계획이 포함되어 있습니다.")
+        for side, plan in zip(("AS-IS", "TO-BE"), plans):
+            for _, _, op, obj in plan.nodes:
+                lines.append(f"{side} · {op} {obj}".rstrip())
+                if op.startswith(("ALL ·", "Table scan")) or op == "ALL":
+                    lines.append("전체 스캔입니다. 필터 선택도와 인덱스 선두 열을 검토하세요.")
+                if op.startswith(("filesort", "Sort:")):
+                    lines.append("별도 정렬이 필요합니다. ORDER BY와 인덱스 순서를 확인하세요.")
+            if plan.cost is not None:
+                lines.append(f"{side} · query_cost {plan.cost:,}")
+        for (_, table), details in meta.items():
+            for index, info in details["indexes"].items():
+                cols = ", ".join(col for _, col in sorted(info["columns"]))
+                lines.append(f"{table} · {index} ({cols})")
+        lines.append("자동 인덱스 DDL은 생성하지 않습니다.")
+    elif dialect(dbms) == "postgres":
         lines.append("PostgreSQL 인덱스는 메타데이터와 조건을 수동 검토하세요. 부분/표현식 인덱스 등을 고려하여 자동 DDL은 보류합니다.")
     elif isinstance(tree, exp.Select) and len(refs) == 1 and where and (not list(where.find_all(exp.Or))) and (not list(tree.find_all(exp.Subquery))):
         t = refs[0]
@@ -101,6 +135,14 @@ def analyze(before, after, raw, pb, pa, dbms="Oracle"):
     else:
         lines.append('복잡한 SQL: 자동 인덱스 추천 보류 (수동 검토 필요)')
     lines.append('\n실행계획 비교\n' + '\n'.join(difflib.unified_diff(pb.splitlines(), pa.splitlines(), fromfile='AS-IS', tofile='TO-BE', lineterm='')))
+    if dbms in mysql_plan.ENGINES:
+        a, b = (plan.value for plan in plans)
+        if a is not None and b is not None:
+            lines.append(f"{mysql_plan.METRIC}: {a:,} → {b:,}")
+            if a > 0:
+                lines.append(f"변화율 {(b - a) / a:+.2%}")
+        lines.append(mysql_plan.NOTE)
+        return "\n".join(lines)
     a, b = (cost(pb), cost(pa))
     if a is not None and b is not None and (a > 0):
         lines.append(f'Optimizer Cost: {a:,} → {b:,} / 감소율 {(a - b) / a * 100:.2f}%')
@@ -204,6 +246,8 @@ def review_notes(sql, dbms="Oracle"):
 
 
 def dialect(dbms):
+    if dbms in mysql_plan.ENGINES:
+        return 'mysql'
     return 'postgres' if dbms == 'PostgreSQL' else 'oracle'
 
 
