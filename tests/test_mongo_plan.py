@@ -51,5 +51,26 @@ class MongoPlans(unittest.TestCase):
         book = load_workbook(BytesIO(handler.respond.call_args.args[2]))
         self.assertEqual(book.active["B6"].value, 9)
         self.assertEqual(book.active["C7"].value, 3)
+        self.assertEqual(len(book.active._charts), 2)
+        self.assertEqual(book.active["F8"].value, "비교 불가")
+        self.assertEqual(book.active["F9"].value, "비교 불가")
         self.assertIn("실행 통계", book.sheetnames)
+        book.close()
+
+        plan = json.loads(raw)
+        plan["executionStats"].update(totalKeysExamined=0, nReturned=12)
+        before = json.dumps(plan)
+        plan["executionStats"].update(totalKeysExamined=8, nReturned=8)
+        AnalyzerHandler.export(handler, dict(dbms="MongoDB", beforePlan=before,
+                                             afterPlan=json.dumps(plan), report="분석 결과"))
+        book = load_workbook(BytesIO(handler.respond.call_args.args[2]))
+        sheet = book.active
+        self.assertEqual([c.value for c in sheet[8]], ["검사 인덱스 키 수", 0, 8, 8, "비교 불가", "증가"])
+        self.assertEqual(sheet["D9"].value, -4)
+        self.assertAlmostEqual(sheet["E9"].value, -1 / 3)
+        self.assertEqual(sheet["F9"].value, "건수 확인")
+        self.assertEqual(len(sheet._charts), 4)
+        for row, chart in enumerate(sheet._charts, 6):
+            for col, series in zip("BC", chart.series):
+                self.assertTrue(series.val.numRef.f.endswith(f"${col}${row}"))
         book.close()
