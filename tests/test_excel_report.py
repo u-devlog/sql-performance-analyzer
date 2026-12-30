@@ -22,6 +22,9 @@ class ExcelReport(unittest.TestCase):
         self.assertEqual(book.sheetnames, ["성능 요약", "SQL 비교", "Analysis"])
         summary = book.active
         self.assertEqual(len(summary._charts), 2)
+        for chart in summary._charts:
+            self.assertTrue(chart.dLbls.showVal)
+            self.assertEqual(chart.dLbls.dLblPos, "outEnd")
         self.assertEqual(summary["B6"].value, 22500)
         self.assertAlmostEqual(summary["E7"].value, (27.349 - 201.804) / 201.804)
         self.assertEqual(summary["F7"].value, "감소")

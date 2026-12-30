@@ -71,6 +71,9 @@ class MongoPlans(unittest.TestCase):
         self.assertEqual(sheet["F9"].value, "건수 확인")
         self.assertEqual(len(sheet._charts), 4)
         for row, chart in enumerate(sheet._charts, 6):
+            self.assertTrue(chart.dLbls.showVal)
+            self.assertEqual(chart.dLbls.dLblPos, "outEnd")
+            self.assertGreater(chart.y_axis.scaling.max, max(sheet[f"B{row}"].value, sheet[f"C{row}"].value))
             for col, series in zip("BC", chart.series):
                 self.assertTrue(series.val.numRef.f.endswith(f"${col}${row}"))
         book.close()

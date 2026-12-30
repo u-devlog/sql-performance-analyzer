@@ -5,6 +5,7 @@ from threading import Lock
 from time import time_ns
 from itertools import zip_longest
 from openpyxl.chart.series import SeriesLabel
+from openpyxl.chart.label import DataLabelList
 from math import ceil, isfinite
 from unicodedata import east_asian_width
 
@@ -73,6 +74,11 @@ def chart(sheet, row, col, title, after_color, top, bottom):
     plot.title = title
     plot.legend.position = "b"
     plot.y_axis.scaling.min = 0
+    # Leave space beyond both bars, including when one value is zero.
+    maximum = max(sheet.cell(row, col_idx).value for col_idx in (2, 3))
+    plot.y_axis.scaling.max = maximum * 1.45 if maximum else 1
+    plot.dLbls = DataLabelList(dLblPos="outEnd", showVal=True, showLegendKey=False,
+                              showSerName=False, showCatName=False)
     plot.x_axis.delete = True
     plot.y_axis.majorGridlines = None
     plot.legend.overlay = False
