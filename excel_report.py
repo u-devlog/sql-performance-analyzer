@@ -67,7 +67,7 @@ def setup(sheet, color, freeze):
         sheet.column_dimensions[get_column_letter(i)].width = 20
 
 
-def chart(sheet, row, col, title, after_color):
+def chart(sheet, row, col, title, after_color, top, bottom):
     plot = BarChart()
     plot.type = "bar"
     plot.title = title
@@ -86,17 +86,19 @@ def chart(sheet, row, col, title, after_color):
         series.graphicalProperties = GraphicalProperties(solidFill=color)
         series.graphicalProperties.line.noFill = True
     plot.anchor = TwoCellAnchor(
-        _from=AnchorMarker(col=col, row=9, colOff=40000),
-        to=AnchorMarker(col=col + 3, row=22, colOff=-40000))
+        _from=AnchorMarker(col=col, row=top - 1, colOff=40000),
+        to=AnchorMarker(col=col + 3, row=bottom, colOff=-40000))
     sheet.add_chart(plot)
 
 
-def metric(sheet, row, title, before, after, fmt, col):
+def metric(sheet, row, title, before, after, fmt, col, top=10, bottom=22, check_count=False):
     valid = before is not None and after is not None
     delta = after - before if valid else None
     rate = delta / before if valid and before else None
     status = "비교 불가" if not valid else "감소" if delta < 0 else "증가" if delta > 0 else "동일"
     fg, bg = {"감소": (TEAL, "DDF5EC"), "증가": (RED, "FDE9E7")}.get(status, (INK, PALE))
+    if check_count and valid and delta != 0:
+        status, fg, bg = "건수 확인", "995400", "FFF1CF"
     sheet.row_dimensions[row].height = 36
     write(sheet, row, 1, title, PALE, bold=True)
     for i, value in enumerate((before, after, delta, rate), 2):
@@ -106,10 +108,10 @@ def metric(sheet, row, title, before, after, fmt, col):
         cell.number_format = fmt if i < 5 else '+0.00%;-0.00%;0.00%'
     write(sheet, row, 6, status, bg, fg, bold=True, align="center")
     if valid:
-        chart(sheet, row, col, title, fg)
+        chart(sheet, row, col, title, fg, top, bottom)
     else:
-        sheet.merge_cells(start_row=10, end_row=22, start_column=col + 1, end_column=col + 3)
-        write(sheet, 10, col + 1, title + "\n양쪽 값이 있어야 그래프가 표시됩니다.", PALE, align="center")
+        sheet.merge_cells(start_row=top, end_row=bottom, start_column=col + 1, end_column=col + 3)
+        write(sheet, top, col + 1, title + "\n양쪽 값이 있어야 그래프가 표시됩니다.", PALE, align="center")
 
 
 def lines(text):
@@ -142,8 +144,13 @@ def build_report(report, dbms="", before="", after="", beforePlan="", afterPlan=
     summary.row_dimensions[5].height = 26
     if mongo:
         plans = [mongo_plan.parse(plan) for plan in (beforePlan, afterPlan)]
-        metric(summary, 6, "검사 문서 수", *(p.docs for p in plans), "#,##0", 0)
-        metric(summary, 7, "실행 시간 (ms)", *(p.ms for p in plans), "#,##0.000", 3)
+        summary.column_dimensions["A"].width = 24
+        metric(summary, 6, "검사 문서 수", *(p.docs for p in plans), "#,##0", 0, 12, 22)
+        metric(summary, 7, "실행 시간 (ms)", *(p.ms for p in plans), "#,##0.000", 3, 12, 22)
+        metric(summary, 8, "검사 인덱스 키 수", *(p.keys for p in plans), "#,##0", 0, 24, 34)
+        metric(summary, 9, "반환 문서 수", *(p.returned for p in plans), "#,##0", 3, 24, 34, check_count=True)
+        banner(summary, 10, "차이 = TO-BE − AS-IS     /     반환 문서 수가 다르면 조회 조건과 결과를 확인하세요.", WHITE, INK, 10)
+        footer = 36
     else:
         for row, name, parser, fmt, col in (
             (6, "Optimizer Cost", analyzer.cost, "#,##0.00", 0),
@@ -151,11 +158,12 @@ def build_report(report, dbms="", before="", after="", beforePlan="", afterPlan=
         ):
             values = [parser(plan) for plan in (beforePlan, afterPlan)]
             metric(summary, row, name, *(v if v is not None and isfinite(v) else None for v in values), fmt, col)
-    banner(summary, 8, "차이 = TO-BE − AS-IS     /     음수는 감소, 양수는 증가를 뜻합니다." + ("" if mongo else " Cost는 추정 비용입니다."), WHITE, INK, 10)
-    banner(summary, 24, "02    튜닝 포인트", PALE, NAVY)
+        banner(summary, 8, "차이 = TO-BE − AS-IS     /     음수는 감소, 양수는 증가를 뜻합니다. Cost는 추정 비용입니다.", WHITE, INK, 10)
+        footer = 24
+    banner(summary, footer, "02    튜닝 포인트", PALE, NAVY)
     sheet_name = "실행 통계" if mongo else "SQL 비교"
-    banner(summary, 25, tip or f"{sheet_name} 시트에서 변경 전후 실행계획을 확인하세요.", WHITE, INK, 11, 38)
-    banner(summary, 26, f"{sheet_name}   /   원본과 개선안, 실행계획     •     Analysis   /   상세 분석 로그", NAVY, WHITE, 10)
+    banner(summary, footer + 1, tip or f"{sheet_name} 시트에서 변경 전후 실행계획을 확인하세요.", WHITE, INK, 11, 38)
+    banner(summary, footer + 2, f"{sheet_name}   /   원본과 개선안, 실행계획     •     Analysis   /   상세 분석 로그", NAVY, WHITE, 10)
 
     compare = book.create_sheet(sheet_name)
     setup(compare, BLUE, "A3")
