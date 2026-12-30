@@ -37,6 +37,10 @@ def desktop_window_api():
     windows.ShowWindowAsync.argtypes = (wintypes.HWND, wintypes.INT)
     windows.SetForegroundWindow.argtypes = (wintypes.HWND,)
     windows.GetForegroundWindow.restype = wintypes.HWND
+    windows.GetWindow.argtypes = (wintypes.HWND, wintypes.UINT)
+    windows.GetWindow.restype = wintypes.HWND
+    windows.GetWindowLongW.argtypes = (wintypes.HWND, wintypes.INT)
+    windows.GetWindowLongW.restype = wintypes.LONG
     windows.SetWindowPos.argtypes = (
         wintypes.HWND, wintypes.HWND, wintypes.INT, wintypes.INT,
         wintypes.INT, wintypes.INT, wintypes.UINT,
@@ -54,14 +58,36 @@ def raise_desktop_window(windows, window):
     if windows.IsIconic(window):
         restore = 9  # SW_RESTORE
         windows.ShowWindowAsync(window, restore)
-    if windows.GetForegroundWindow() == window or windows.SetForegroundWindow(window):
+        deadline = monotonic() + 0.5
+        while windows.IsIconic(window) and monotonic() < deadline:
+            sleep(0.02)
+        if windows.IsIconic(window):
+            windows.FlashWindow(window, True)
+            return False
+    if windows.GetForegroundWindow() != window:
+        windows.SetForegroundWindow(window)
+    if windows.GetForegroundWindow() == window:
         return True
-    # Windows can deny keyboard focus to a background process. Raise the window without it.
-    top = 0  # HWND_TOP
+
+    # Reorder the window when Windows keeps keyboard focus in the browser.
+    topmost, not_topmost = -1, -2  # HWND_TOPMOST, HWND_NOTOPMOST
+    extended_style, topmost_style = -20, 0x00000008  # GWL_EXSTYLE, WS_EX_TOPMOST
     keep_layout_without_activating = 0x0001 | 0x0002 | 0x0010  # NOSIZE | NOMOVE | NOACTIVATE
-    raised = windows.SetWindowPos(window, top, 0, 0, 0, 0, keep_layout_without_activating)
+    was_topmost = bool(windows.GetWindowLongW(window, extended_style) & topmost_style)
+    promoted = windows.SetWindowPos(window, topmost, 0, 0, 0, 0, keep_layout_without_activating)
+    if promoted and not was_topmost:
+        windows.SetWindowPos(window, not_topmost, 0, 0, 0, 0, keep_layout_without_activating)
+
+    foreground = windows.GetForegroundWindow()
+    previous_window = 3  # GW_HWNDPREV
+    visited = set()
+    while foreground and foreground not in visited:
+        if foreground == window:
+            return True
+        visited.add(foreground)
+        foreground = windows.GetWindow(foreground, previous_window)
     windows.FlashWindow(window, True)
-    return bool(raised)
+    return False
 
 
 def open_desktop_window():

@@ -788,6 +788,44 @@
 }
 </script>
 <script>
+  // Keep desktop launching available even if analysis data fails to initialize.
+  (() => {
+    const button = document.getElementById("openDesktop");
+    const status = document.getElementById("status");
+
+    function report(message, error = false) {
+      status.textContent = message;
+      status.hidden = false;
+      status.classList.toggle("error", error);
+    }
+
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      report("데스크톱 앱을 여는 중입니다.");
+      try {
+        const response = await fetch("/desktop", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: "{}",
+          signal: AbortSignal.timeout(15000)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          report(result.error || `앱 실행 요청이 거부됐습니다 (HTTP ${response.status}).`, true);
+          return;
+        }
+        report(result.message || "앱 실행 요청에 응답했습니다.");
+      } catch (error) {
+        report(error.name === "TimeoutError"
+          ? "앱 실행 요청에 대한 서버 응답 시간이 초과됐습니다."
+          : "앱 실행 요청을 전송하지 못했습니다. 로컬 웹 서버 연결을 확인하세요.", true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  })();
+</script>
+<script>
   const el = id => document.getElementById(id);
   const guideData = JSON.parse(el("planGuideData").textContent);
   function renderGuide() {
@@ -1008,10 +1046,6 @@
     await refreshHistory();
   });
   action("refreshHistory", refreshHistory);
-  action("openDesktop", async () => {
-    const {message} = await (await request("/desktop", {})).json();
-    showStatus(message);
-  });
   action("extractTables", async () => {
     const input = Object.fromEntries(["dbms", "before", "after"].map(field => [field, el(field).value]));
     const {names} = await (await request("/tables", input)).json();
