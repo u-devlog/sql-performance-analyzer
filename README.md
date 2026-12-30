@@ -17,6 +17,8 @@ py -m pip install -r requirements.txt
 
 DB별 입력 형식, 랜덤 예시, Excel 보고서와 테스트 방법은 [사용 가이드](docs/usage.md)를 참고하세요.
 
+[프로젝트 구조](docs/architecture.md) · [작업일지](docs/work-log.md)
+
 ## 대표 화면
 
 학습용 Oracle 실행계획의 AS-IS와 TO-BE를 비교한 웹 화면입니다.
